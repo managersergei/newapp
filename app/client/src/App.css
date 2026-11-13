@@ -1,11 +1,15 @@
 :root {
-  --bg: #0f1420;
-  --card: #1a2232;
-  --card2: #222c40;
-  --fg: #eef2f8;
-  --muted: #8a97ad;
-  --accent: #ffcc4d;
-  --danger: #ff5a5f;
+  /* Тема A — финтех-дарк + электрик-грин (Stake-lineage). См. docs/ДИЗАЙН-РЕФЕРЕНСЫ.md */
+  --bg: #0e1721;
+  --card: #1a2c38;   /* surface */
+  --card2: #213743;  /* карточки/плитки */
+  --fg: #ffffff;
+  --muted: #b1bad3;
+  --accent: #00e701; /* зелёный — только на primary-действия */
+  --danger: #ed4163; /* проигрыш/бомба */
+  --gold: #f5c518;   /* баланс/монеты */
+  --win-glow: 0 0 16px rgba(0, 231, 1, 0.55);  /* неон на момент выигрыша (B) */
+  --crash-glow: 0 0 18px rgba(237, 65, 99, 0.6);
 }
 
 * { box-sizing: border-box; }
@@ -43,6 +47,7 @@ body {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.balance b { color: var(--gold); }
 
 .error {
   background: rgba(255, 90, 95, 0.12);
