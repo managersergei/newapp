@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, initTelegram } from './api';
+import type { LevelInfo } from './api';
 import Mines from './games/Mines';
 import Crash from './games/Crash';
 import ChickenRoad from './games/ChickenRoad';
@@ -20,16 +21,29 @@ export default function App() {
   const [err, setErr] = useState<string | null>(null);
   const [active, setActive] = useState<GameKey | null>(null);
   const [bonusClaimable, setBonusClaimable] = useState(false);
+  const [level, setLevel] = useState<LevelInfo | null>(null);
 
-  useEffect(() => {
-    initTelegram();
+  const loadSession = () => {
     api.session()
       .then((s) => {
         setBalance(s.balance);
         setBonusClaimable(!!s.bonus?.claimable);
+        setLevel(s.level ?? null);
       })
       .catch((e) => setErr(String(e?.message || e)));
+  };
+
+  useEffect(() => {
+    initTelegram();
+    loadSession();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // обновлять баланс/уровень при возврате в лобби
+  useEffect(() => {
+    if (active === null) loadSession();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
   const claimBonus = () => {
     api.claimBonus()
@@ -46,8 +60,18 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <span className="logo">🎲 Hub</span>
-        <span className="balance" title="Виртуальные монеты">
-          {balance === null ? '…' : `${balance}`} <b>🪙</b>
+        <span className="topbar-right">
+          {level && (
+            <span className="level-badge" title={`XP ${level.xp} · ещё ${level.xpForNext - level.xpInLevel} до ур. ${level.level + 1}`}>
+              Lv {level.level}
+              <span className="xp-bar">
+                <span className="xp-fill" style={{ width: `${Math.round((level.xpInLevel / level.xpForNext) * 100)}%` }} />
+              </span>
+            </span>
+          )}
+          <span className="balance" title="Виртуальные монеты">
+            {balance === null ? '…' : `${balance}`} <b>🪙</b>
+          </span>
         </span>
       </header>
 

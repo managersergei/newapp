@@ -52,6 +52,24 @@ export function debit(userId, amount) {
   return true;
 }
 
+// --- Прогрессия (XP / уровень) ---
+// level = floor(sqrt(xp/100)) + 1 ; порог уровня L = 100·(L-1)^2
+export function addXp(userId, amount) {
+  const u = ensureUser(userId);
+  u.xp = (u.xp || 0) + amount;
+  dirty = true;
+  return u.xp;
+}
+
+export function levelInfo(userId) {
+  const u = ensureUser(userId);
+  const xp = u.xp || 0;
+  const level = Math.floor(Math.sqrt(xp / 100)) + 1;
+  const base = 100 * (level - 1) * (level - 1);
+  const next = 100 * level * level;
+  return { xp, level, xpInLevel: xp - base, xpForNext: next - base };
+}
+
 // --- Ежедневный бонус ---
 export const BONUS_AMOUNT = 500;
 export const BONUS_INTERVAL = 24 * 60 * 60 * 1000; // 24ч

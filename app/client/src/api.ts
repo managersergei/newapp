@@ -19,7 +19,8 @@ async function post<T = unknown>(path: string, body: Record<string, unknown> = {
 }
 
 export interface BonusStatus { claimable: boolean; nextInMs: number }
-export interface Session { userId: string; balance: number; bonus?: BonusStatus }
+export interface LevelInfo { xp: number; level: number; xpInLevel: number; xpForNext: number }
+export interface Session { userId: string; balance: number; bonus?: BonusStatus; level?: LevelInfo }
 
 export const api = {
   session: () => post<Session>('/api/session'),

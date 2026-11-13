@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyInitData } from './telegramAuth.js';
-import { ensureUser, getBalance, addBalance, debit, bonusStatus, claimBonus } from './store.js';
+import { ensureUser, getBalance, addBalance, debit, bonusStatus, claimBonus, addXp, levelInfo } from './store.js';
 import { genServerSeed, hashServerSeed, minePositions } from '../shared/provablyFair.js';
 import { minesMultiplier, maxSafeTiles, TILES } from '../shared/games/mines.js';
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
@@ -50,7 +50,7 @@ const routes = {
     const userId = authUser(body);
     if (!userId) return json(res, 401, { error: 'bad initData' });
     ensureUser(userId);
-    json(res, 200, { userId, balance: getBalance(userId), bonus: bonusStatus(userId) });
+    json(res, 200, { userId, balance: getBalance(userId), bonus: bonusStatus(userId), level: levelInfo(userId) });
   },
 
   'POST /api/bonus/claim': async (req, res, body) => {
@@ -72,6 +72,7 @@ const routes = {
     const serverSeed = genServerSeed();
     const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
     const nonce = 0;
+    addXp(userId, 10);
     const mines = minePositions(serverSeed, clientSeed, nonce, mineCount, TILES);
     const gameId = crypto.randomUUID();
     games.set(gameId, {
@@ -143,6 +144,7 @@ const routes = {
     const serverSeed = genServerSeed();
     const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
     const nonce = 0;
+    addXp(userId, 10);
     const point = crashPoint(serverSeed, clientSeed, nonce); // скрыт до конца
     const gameId = crypto.randomUUID();
     games.set(gameId, {
@@ -207,6 +209,7 @@ const routes = {
     const serverSeed = genServerSeed();
     const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
     const nonce = 0;
+    addXp(userId, 10);
     const dangers = chickenDangers(serverSeed, clientSeed, nonce, diff);
     const gameId = crypto.randomUUID();
     games.set(gameId, {
@@ -276,6 +279,7 @@ const routes = {
     if (!debit(userId, bet)) return json(res, 400, { error: 'insufficient balance' });
     const serverSeed = genServerSeed();
     const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
+    addXp(userId, 10);
     const result = slotsSpin(serverSeed, clientSeed, 0);
     const payout = Math.round(bet * result.multiplier * 100) / 100;
     if (payout > 0) addBalance(userId, payout);

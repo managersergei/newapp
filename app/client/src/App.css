@@ -235,3 +235,13 @@ body {
   margin-bottom: 14px; box-shadow: var(--win-glow);
 }
 .bonus-banner:active { transform: scale(0.99); }
+
+/* --- Level badge / XP --- */
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.level-badge {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  background: var(--card); padding: 6px 10px; border-radius: 12px;
+  font-size: 12px; font-weight: 700; color: var(--accent);
+}
+.xp-bar { width: 44px; height: 4px; background: #2c3850; border-radius: 2px; overflow: hidden; }
+.xp-fill { display: block; height: 100%; background: var(--accent); }
