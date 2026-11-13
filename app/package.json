@@ -1,0 +1,12 @@
+{
+  "name": "hub-games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Telegram Mini App — честный хаб игр на виртуальных монетах",
+  "scripts": {
+    "server": "node server/index.js",
+    "test": "node server/selftest.js"
+  },
+  "engines": { "node": ">=22" }
+}
