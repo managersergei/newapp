@@ -1,0 +1,38 @@
+// API-клиент хаба. initData берём из Telegram WebApp (в браузере пусто →
+// сервер в DEV-режиме выдаёт dev-user). Все исходы считает сервер.
+const BASE = (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL || '';
+
+function initData(): string {
+  const w = window as unknown as { Telegram?: { WebApp?: { initData?: string } } };
+  return w.Telegram?.WebApp?.initData || '';
+}
+
+async function post<T = unknown>(path: string, body: Record<string, unknown> = {}): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...body, initData: initData() }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error || `HTTP ${res.status}`);
+  return data as T;
+}
+
+export interface Session { userId: string; balance: number }
+
+export const api = {
+  session: () => post<Session>('/api/session'),
+  minesStart: (bet: number, mineCount: number) => post('/api/mines/start', { bet, mineCount }),
+  minesReveal: (gameId: string, tile: number) => post('/api/mines/reveal', { gameId, tile }),
+  minesCashout: (gameId: string) => post('/api/mines/cashout', { gameId }),
+  crashStart: (bet: number) => post('/api/crash/start', { bet }),
+  crashState: (gameId: string) => post('/api/crash/state', { gameId }),
+  crashCashout: (gameId: string) => post('/api/crash/cashout', { gameId }),
+};
+
+// Инициализация Telegram WebApp (безопасно и в браузере).
+export function initTelegram(): void {
+  const w = window as unknown as { Telegram?: { WebApp?: { ready?: () => void; expand?: () => void } } };
+  const tg = w.Telegram?.WebApp;
+  try { tg?.ready?.(); tg?.expand?.(); } catch { /* браузер без Telegram */ }
+}

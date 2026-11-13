@@ -1,0 +1,63 @@
+import { useEffect, useState } from 'react';
+import { api, initTelegram } from './api';
+import './App.css';
+
+type GameKey = 'mines' | 'crash';
+
+const GAMES: { key: GameKey; title: string; emoji: string; desc: string }[] = [
+  { key: 'mines', title: 'Mines', emoji: '💣', desc: 'Открывай клетки — множитель растёт. Забери до мины.' },
+  { key: 'crash', title: 'Crash', emoji: '🚀', desc: 'Множитель летит вверх. Успей забрать до краха.' },
+];
+
+export default function App() {
+  const [balance, setBalance] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [active, setActive] = useState<GameKey | null>(null);
+
+  useEffect(() => {
+    initTelegram();
+    api.session()
+      .then((s) => setBalance(s.balance))
+      .catch((e) => setErr(String(e?.message || e)));
+  }, []);
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <span className="logo">🎲 Hub</span>
+        <span className="balance" title="Виртуальные монеты">
+          {balance === null ? '…' : `${balance}`} <b>🪙</b>
+        </span>
+      </header>
+
+      {err && <div className="error">Ошибка связи: {err}</div>}
+
+      {active === null ? (
+        <main className="lobby">
+          <h1 className="lobby-title">Игры</h1>
+          <div className="cards">
+            {GAMES.map((g) => (
+              <button key={g.key} className="card" onClick={() => setActive(g.key)}>
+                <span className="card-emoji">{g.emoji}</span>
+                <span className="card-body">
+                  <span className="card-title">{g.title}</span>
+                  <span className="card-desc">{g.desc}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </main>
+      ) : (
+        <main className="game">
+          <button className="back" onClick={() => setActive(null)}>← Лобби</button>
+          <div className="stub">
+            <p>Экран «{GAMES.find((g) => g.key === active)?.title}» — следующий цикл сборки.</p>
+            <p className="muted">Серверная логика уже готова и честная (provably-fair).</p>
+          </div>
+        </main>
+      )}
+
+      <footer className="foot">Виртуальные монеты. Честная математика, provably-fair.</footer>
+    </div>
+  );
+}
