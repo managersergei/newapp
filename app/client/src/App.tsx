@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { api, initTelegram } from './api';
 import Mines from './games/Mines';
 import Crash from './games/Crash';
+import ChickenRoad from './games/ChickenRoad';
 import './App.css';
 
-type GameKey = 'mines' | 'crash';
+type GameKey = 'mines' | 'crash' | 'chicken';
 
 const GAMES: { key: GameKey; title: string; emoji: string; desc: string }[] = [
   { key: 'mines', title: 'Mines', emoji: '💣', desc: 'Открывай клетки — множитель растёт. Забери до мины.' },
   { key: 'crash', title: 'Crash', emoji: '🚀', desc: 'Множитель летит вверх. Успей забрать до краха.' },
+  { key: 'chicken', title: 'Chicken Road', emoji: '🐔', desc: 'Переходи дорогу шаг за шагом. Забери до провала.' },
 ];
 
 export default function App() {
@@ -51,8 +53,10 @@ export default function App() {
         </main>
       ) : active === 'mines' ? (
         <Mines balance={balance ?? 0} onBalance={(b) => setBalance(b)} onBack={() => setActive(null)} />
-      ) : (
+      ) : active === 'crash' ? (
         <Crash balance={balance ?? 0} onBalance={(b) => setBalance(b)} onBack={() => setActive(null)} />
+      ) : (
+        <ChickenRoad balance={balance ?? 0} onBalance={(b) => setBalance(b)} onBack={() => setActive(null)} />
       )}
 
       <footer className="foot">Виртуальные монеты. Честная математика, provably-fair.</footer>

@@ -167,3 +167,35 @@ body {
 .play-btn { background: var(--accent); color: #05210a; }
 .cashout-btn { background: var(--gold); color: #2a2205; box-shadow: var(--win-glow); }
 .crash-game .verification { font-size: 11px; color: var(--muted); word-break: break-all; }
+
+/* --- Chicken Road --- */
+.chicken-game { display: flex; flex-direction: column; gap: 16px; }
+.chicken-setup { display: flex; flex-direction: column; gap: 12px; }
+.chicken-setup input[type="number"] {
+  background: var(--card); border: 1px solid #2c3850; color: var(--fg);
+  padding: 14px; border-radius: 12px; font-size: 16px;
+}
+.diff-btn {
+  background: var(--card); color: var(--fg); border: 1px solid #2c3850;
+  padding: 10px 14px; margin: 3px; border-radius: 12px; font-weight: 600; cursor: pointer;
+}
+.diff-btn.selected, .diff-btn[aria-pressed="true"] { background: var(--accent); color: #05210a; border-color: var(--accent); }
+.chicken-road {
+  display: flex; gap: 8px; overflow-x: auto; padding: 12px 4px; scroll-snap-type: x proximity;
+}
+.road-step {
+  flex: 0 0 auto; width: 52px; min-height: 72px; border-radius: 12px;
+  background: var(--card2); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; scroll-snap-align: center; position: relative;
+}
+.road-step.passed { background: rgba(0, 231, 1, 0.18); }
+.road-step.current { outline: 2px solid var(--gold); }
+.road-step.danger { background: rgba(237, 65, 99, 0.3); }
+.step-mult { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chicken-controls { display: flex; gap: 10px; }
+.step-btn {
+  flex: 1; background: var(--accent); color: #05210a; border: none; font-weight: 800;
+  padding: 16px; border-radius: 16px; font-size: 16px; cursor: pointer;
+}
+.chicken-game .verification { font-size: 11px; color: var(--muted); word-break: break-all; }
+.chicken-game .ended { text-align: center; display: flex; flex-direction: column; gap: 12px; }

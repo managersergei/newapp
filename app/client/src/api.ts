@@ -28,6 +28,9 @@ export const api = {
   crashStart: (bet: number) => post('/api/crash/start', { bet }),
   crashState: (gameId: string) => post('/api/crash/state', { gameId }),
   crashCashout: (gameId: string) => post('/api/crash/cashout', { gameId }),
+  chickenStart: (bet: number, difficulty: string) => post('/api/chicken/start', { bet, difficulty }),
+  chickenStep: (gameId: string) => post('/api/chicken/step', { gameId }),
+  chickenCashout: (gameId: string) => post('/api/chicken/cashout', { gameId }),
 };
 
 // Инициализация Telegram WebApp (безопасно и в браузере).
