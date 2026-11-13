@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, initTelegram } from './api';
-import type { LevelInfo } from './api';
+import type { LevelInfo, LbPlayer } from './api';
 import Mines from './games/Mines';
 import Crash from './games/Crash';
 import ChickenRoad from './games/ChickenRoad';
@@ -22,6 +22,15 @@ export default function App() {
   const [active, setActive] = useState<GameKey | null>(null);
   const [bonusClaimable, setBonusClaimable] = useState(false);
   const [level, setLevel] = useState<LevelInfo | null>(null);
+  const [boardOpen, setBoardOpen] = useState(false);
+  const [board, setBoard] = useState<LbPlayer[] | null>(null);
+
+  const openBoard = () => {
+    setBoardOpen(true);
+    api.leaderboard()
+      .then((r) => setBoard(r.players))
+      .catch((e) => setErr(String(e?.message || e)));
+  };
 
   const loadSession = () => {
     api.session()
@@ -84,7 +93,28 @@ export default function App() {
               🎁 Забрать ежедневный бонус <b>+500 🪙</b>
             </button>
           )}
-          <h1 className="lobby-title">Игры</h1>
+          <div className="lobby-head">
+            <h1 className="lobby-title">Игры</h1>
+            <button className="lb-open" onClick={openBoard}>🏆 Топ</button>
+          </div>
+          {boardOpen && (
+            <div className="leaderboard">
+              <button className="back" onClick={() => setBoardOpen(false)}>← Закрыть</button>
+              <h2 className="lb-title">🏆 Лидерборд</h2>
+              {board === null ? (
+                <p className="muted">Загрузка…</p>
+              ) : (
+                board.map((p, i) => (
+                  <div key={p.id} className="lb-row">
+                    <span className="lb-rank">#{i + 1}</span>
+                    <span className="lb-name">{p.id.slice(0, 12)}</span>
+                    <span className="lb-lvl">Lv {p.level}</span>
+                    <span className="lb-bal">{p.balance} 🪙</span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
           <div className="cards">
             {GAMES.map((g) => (
               <button key={g.key} className="card" onClick={() => setActive(g.key)}>

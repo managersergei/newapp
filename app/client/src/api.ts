@@ -35,7 +35,10 @@ export const api = {
   chickenCashout: (gameId: string) => post('/api/chicken/cashout', { gameId }),
   slotsSpin: (bet: number) => post('/api/slots/spin', { bet }),
   claimBonus: () => post<{ claimed: boolean; amount: number; balance: number; nextInMs: number }>('/api/bonus/claim'),
+  leaderboard: () => post<{ players: LbPlayer[] }>('/api/leaderboard'),
 };
+
+export interface LbPlayer { id: string; balance: number; level: number }
 
 // Инициализация Telegram WebApp (безопасно и в браузере).
 export function initTelegram(): void {

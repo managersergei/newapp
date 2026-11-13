@@ -70,6 +70,14 @@ export function levelInfo(userId) {
   return { xp, level, xpInLevel: xp - base, xpForNext: next - base };
 }
 
+// Топ игроков по балансу (для лидерборда).
+export function topPlayers(limit = 20) {
+  return Object.entries(db.users)
+    .map(([id, u]) => ({ id, balance: u.balance, level: levelInfo(id).level }))
+    .sort((a, b) => b.balance - a.balance)
+    .slice(0, limit);
+}
+
 // --- Ежедневный бонус ---
 export const BONUS_AMOUNT = 500;
 export const BONUS_INTERVAL = 24 * 60 * 60 * 1000; // 24ч
