@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, initTelegram } from './api';
 import Mines from './games/Mines';
+import Crash from './games/Crash';
 import './App.css';
 
 type GameKey = 'mines' | 'crash';
@@ -51,13 +52,7 @@ export default function App() {
       ) : active === 'mines' ? (
         <Mines balance={balance ?? 0} onBalance={(b) => setBalance(b)} onBack={() => setActive(null)} />
       ) : (
-        <main className="game">
-          <button className="back" onClick={() => setActive(null)}>← Лобби</button>
-          <div className="stub">
-            <p>Экран «Crash» — следующий цикл сборки.</p>
-            <p className="muted">Серверная логика уже готова и честная (provably-fair).</p>
-          </div>
-        </main>
+        <Crash balance={balance ?? 0} onBalance={(b) => setBalance(b)} onBack={() => setActive(null)} />
       )}
 
       <footer className="foot">Виртуальные монеты. Честная математика, provably-fair.</footer>
