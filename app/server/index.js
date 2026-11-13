@@ -9,6 +9,7 @@ import { verifyInitData } from './telegramAuth.js';
 import { ensureUser, getBalance, addBalance, debit } from './store.js';
 import { genServerSeed, hashServerSeed, minePositions } from '../shared/provablyFair.js';
 import { minesMultiplier, maxSafeTiles, TILES } from '../shared/games/mines.js';
+import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -121,6 +122,69 @@ const routes = {
     json(res, 200, {
       result: 'cashout', multiplier: mult, payout,
       revealed: g.revealed, mines: [...g.mines], serverSeed: g.serverSeed, balance: getBalance(userId),
+    });
+  },
+
+  // --- Crash (server-authoritative; серверные часы решают исход) ---
+  'POST /api/crash/start': async (req, res, body) => {
+    const userId = authUser(body);
+    if (!userId) return json(res, 401, { error: 'bad initData' });
+    const bet = Number(body.bet);
+    if (!(bet > 0)) return json(res, 400, { error: 'bad bet' });
+    if (!debit(userId, bet)) return json(res, 400, { error: 'insufficient balance' });
+    const serverSeed = genServerSeed();
+    const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
+    const nonce = 0;
+    const point = crashPoint(serverSeed, clientSeed, nonce); // скрыт до конца
+    const gameId = crypto.randomUUID();
+    games.set(gameId, {
+      game: 'crash', userId, bet, serverSeed, clientSeed, nonce,
+      crashPoint: point, startedAt: Date.now(), status: 'active',
+    });
+    json(res, 200, {
+      gameId, bet, serverSeedHash: hashServerSeed(serverSeed), clientSeed,
+      balance: getBalance(userId),
+    });
+  },
+
+  // Текущий множитель по часам сервера; если кривая дошла до точки краха — bust.
+  'POST /api/crash/state': async (req, res, body) => {
+    const userId = authUser(body);
+    const g = games.get(body.gameId);
+    if (!g || g.userId !== userId || g.game !== 'crash') return json(res, 400, { error: 'no game' });
+    const cur = crashMultiplierAt(Date.now() - g.startedAt);
+    const out = { status: g.status, multiplier: Math.min(cur, g.crashPoint) };
+    if (g.status === 'active' && cur >= g.crashPoint) {
+      g.status = 'bust';
+      out.status = 'bust';
+    }
+    if (g.status !== 'active') {
+      out.crashPoint = g.crashPoint;
+      out.serverSeed = g.serverSeed;
+    }
+    json(res, 200, out);
+  },
+
+  'POST /api/crash/cashout': async (req, res, body) => {
+    const userId = authUser(body);
+    const g = games.get(body.gameId);
+    if (!g || g.userId !== userId || g.game !== 'crash' || g.status !== 'active') {
+      return json(res, 400, { error: 'no active game' });
+    }
+    const cur = crashMultiplierAt(Date.now() - g.startedAt);
+    if (cur >= g.crashPoint) {
+      g.status = 'bust';
+      return json(res, 200, {
+        result: 'bust', crashPoint: g.crashPoint, serverSeed: g.serverSeed,
+        payout: 0, balance: getBalance(userId),
+      });
+    }
+    const payout = Math.round(g.bet * cur * 100) / 100;
+    g.status = 'won';
+    addBalance(userId, payout);
+    json(res, 200, {
+      result: 'cashout', multiplier: Math.round(cur * 100) / 100, payout,
+      crashPoint: g.crashPoint, serverSeed: g.serverSeed, balance: getBalance(userId),
     });
   },
 };

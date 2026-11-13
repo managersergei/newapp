@@ -3,6 +3,7 @@
 import assert from 'node:assert';
 import { minesMultiplier } from '../shared/games/mines.js';
 import { minePositions, genServerSeed, hashServerSeed, floatStream } from '../shared/provablyFair.js';
+import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
 
 let passed = 0;
 function ok(name, cond) { assert.ok(cond, name); passed += 1; }
@@ -45,5 +46,15 @@ for (let n = 0; n < 5000; n += 1) {
 const expected = (5000 * 3) / 25; // 600
 const maxDev = Math.max(...counts.map((c) => Math.abs(c - expected) / expected));
 ok(`равномерность ±25% (факт ${(maxDev * 100).toFixed(1)}%)`, maxDev < 0.25);
+
+// 7. Crash: точка краха ≥ 1, детерминизм, медиана ~2x, кривая растёт от 1.
+let cmin = 1e9; const cv = [];
+for (let n = 0; n < 10000; n += 1) { const c = crashPoint(ss, 'c', n); cmin = Math.min(cmin, c); cv.push(c); }
+cv.sort((a, b) => a - b);
+ok('crash ≥ 1.00', cmin >= 1);
+ok('crash детерминизм', crashPoint(ss, 'c', 7) === crashPoint(ss, 'c', 7));
+ok(`crash медиана ~2x (факт ${cv[5000].toFixed(2)})`, cv[5000] > 1.8 && cv[5000] < 2.2);
+ok('crash кривая старт 1.00', crashMultiplierAt(0) >= 1 && crashMultiplierAt(0) < 1.01);
+ok('crash кривая растёт', crashMultiplierAt(5000) > crashMultiplierAt(1000));
 
 console.log(`selftest: ${passed} проверок пройдено ✓`);
