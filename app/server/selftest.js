@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import { minesMultiplier } from '../shared/games/mines.js';
 import { minePositions, genServerSeed, hashServerSeed, floatStream } from '../shared/provablyFair.js';
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
+import { chickenMultiplier, chickenDangers, lanesOf } from '../shared/games/chickenroad.js';
 
 let passed = 0;
 function ok(name, cond) { assert.ok(cond, name); passed += 1; }
@@ -56,5 +57,23 @@ ok('crash детерминизм', crashPoint(ss, 'c', 7) === crashPoint(ss, 'c'
 ok(`crash медиана ~2x (факт ${cv[5000].toFixed(2)})`, cv[5000] > 1.8 && cv[5000] < 2.2);
 ok('crash кривая старт 1.00', crashMultiplierAt(0) >= 1 && crashMultiplierAt(0) < 1.01);
 ok('crash кривая растёт', crashMultiplierAt(5000) > crashMultiplierAt(1000));
+
+// 8. Chicken Road: множитель растёт, step0=1, hardcore круче easy, dangers честны.
+ok('chicken step0 = 1', chickenMultiplier(0, 'easy') === 1);
+ok('chicken растёт с шагом', chickenMultiplier(5, 'easy') > chickenMultiplier(2, 'easy'));
+ok('chicken hardcore круче easy', chickenMultiplier(5, 'hardcore') > chickenMultiplier(5, 'easy'));
+ok('chicken множитель ≥ 1', chickenMultiplier(1, 'hard') >= 1);
+{
+  const dg = chickenDangers(ss, 'c', 0, 'medium');
+  ok('chicken dangers в диапазоне', [...dg].every((i) => i >= 0 && i < lanesOf('medium')));
+  const a = [...chickenDangers(ss, 'c', 3, 'hard')].sort().join(',');
+  const b = [...chickenDangers(ss, 'c', 3, 'hard')].sort().join(',');
+  ok('chicken dangers детерминизм', a === b);
+  // доля опасных ≈ (1 - q): для easy q=0.95 → ~5%, проверим грубо по многим nonce
+  let total = 0; const N = 3000; const lanes = lanesOf('easy');
+  for (let n = 0; n < N; n += 1) total += chickenDangers(ss, 'c', n, 'easy').size;
+  const frac = total / (N * lanes);
+  ok(`chicken доля опасных ~5% (факт ${(frac * 100).toFixed(1)}%)`, frac > 0.03 && frac < 0.08);
+}
 
 console.log(`selftest: ${passed} проверок пройдено ✓`);

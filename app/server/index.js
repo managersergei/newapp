@@ -10,6 +10,7 @@ import { ensureUser, getBalance, addBalance, debit } from './store.js';
 import { genServerSeed, hashServerSeed, minePositions } from '../shared/provablyFair.js';
 import { minesMultiplier, maxSafeTiles, TILES } from '../shared/games/mines.js';
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
+import { chickenMultiplier, chickenDangers, lanesOf } from '../shared/games/chickenroad.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -185,6 +186,77 @@ const routes = {
     json(res, 200, {
       result: 'cashout', multiplier: Math.round(cur * 100) / 100, payout,
       crashPoint: g.crashPoint, serverSeed: g.serverSeed, balance: getBalance(userId),
+    });
+  },
+
+  // --- Chicken Road (server-authoritative; шаги по «дороге») ---
+  'POST /api/chicken/start': async (req, res, body) => {
+    const userId = authUser(body);
+    if (!userId) return json(res, 401, { error: 'bad initData' });
+    const bet = Number(body.bet);
+    const diff = ['easy', 'medium', 'hard', 'hardcore'].includes(body.difficulty) ? body.difficulty : 'easy';
+    if (!(bet > 0)) return json(res, 400, { error: 'bad bet' });
+    if (!debit(userId, bet)) return json(res, 400, { error: 'insufficient balance' });
+    const serverSeed = genServerSeed();
+    const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
+    const nonce = 0;
+    const dangers = chickenDangers(serverSeed, clientSeed, nonce, diff);
+    const gameId = crypto.randomUUID();
+    games.set(gameId, {
+      game: 'chicken', userId, bet, difficulty: diff, serverSeed, clientSeed, nonce,
+      dangers, step: 0, status: 'active', createdAt: Date.now(),
+    });
+    json(res, 200, {
+      gameId, bet, difficulty: diff, lanes: lanesOf(diff),
+      serverSeedHash: hashServerSeed(serverSeed), clientSeed, balance: getBalance(userId),
+    });
+  },
+
+  'POST /api/chicken/step': async (req, res, body) => {
+    const userId = authUser(body);
+    const g = games.get(body.gameId);
+    if (!g || g.userId !== userId || g.game !== 'chicken' || g.status !== 'active') {
+      return json(res, 400, { error: 'no active game' });
+    }
+    const idx = g.step; // пересекаем полосу idx
+    if (g.dangers.has(idx)) {
+      g.status = 'bust';
+      return json(res, 200, {
+        result: 'bust', step: idx, payout: 0,
+        dangers: [...g.dangers], serverSeed: g.serverSeed, balance: getBalance(userId),
+      });
+    }
+    g.step += 1;
+    const mult = chickenMultiplier(g.step, g.difficulty);
+    if (g.step >= lanesOf(g.difficulty)) {
+      const payout = Math.round(g.bet * mult * 100) / 100;
+      g.status = 'won';
+      addBalance(userId, payout);
+      return json(res, 200, {
+        result: 'cleared', step: g.step, multiplier: mult, payout,
+        dangers: [...g.dangers], serverSeed: g.serverSeed, balance: getBalance(userId),
+      });
+    }
+    json(res, 200, {
+      result: 'safe', step: g.step, multiplier: mult,
+      potential: Math.round(g.bet * mult * 100) / 100,
+    });
+  },
+
+  'POST /api/chicken/cashout': async (req, res, body) => {
+    const userId = authUser(body);
+    const g = games.get(body.gameId);
+    if (!g || g.userId !== userId || g.game !== 'chicken' || g.status !== 'active') {
+      return json(res, 400, { error: 'no active game' });
+    }
+    if (g.step < 1) return json(res, 400, { error: 'make at least one step' });
+    const mult = chickenMultiplier(g.step, g.difficulty);
+    const payout = Math.round(g.bet * mult * 100) / 100;
+    g.status = 'won';
+    addBalance(userId, payout);
+    json(res, 200, {
+      result: 'cashout', step: g.step, multiplier: mult, payout,
+      dangers: [...g.dangers], serverSeed: g.serverSeed, balance: getBalance(userId),
     });
   },
 };
