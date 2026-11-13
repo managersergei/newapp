@@ -5,6 +5,7 @@ import { minesMultiplier } from '../shared/games/mines.js';
 import { minePositions, genServerSeed, hashServerSeed, floatStream } from '../shared/provablyFair.js';
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
 import { chickenMultiplier, chickenDangers, lanesOf } from '../shared/games/chickenroad.js';
+import { spin, theoreticalRTP } from '../shared/games/slots.js';
 
 let passed = 0;
 function ok(name, cond) { assert.ok(cond, name); passed += 1; }
@@ -74,6 +75,18 @@ ok('chicken множитель ≥ 1', chickenMultiplier(1, 'hard') >= 1);
   for (let n = 0; n < N; n += 1) total += chickenDangers(ss, 'c', n, 'easy').size;
   const frac = total / (N * lanes);
   ok(`chicken доля опасных ~5% (факт ${(frac * 100).toFixed(1)}%)`, frac > 0.03 && frac < 0.08);
+}
+
+// 9. Slots: теоретический и эмпирический RTP в коридоре, детерминизм, mult ≥ 0.
+ok(`slots теор. RTP ~0.97 (${theoreticalRTP().toFixed(3)})`, theoreticalRTP() > 0.93 && theoreticalRTP() < 0.99);
+{
+  let paid = 0; const N = 50000;
+  for (let n = 0; n < N; n += 1) paid += spin(ss, 'c', n).multiplier;
+  const rtp = paid / N; // ставка 1 на спин
+  ok(`slots эмпир. RTP ~0.93..0.99 (${rtp.toFixed(3)})`, rtp > 0.9 && rtp < 1.0);
+  const s1 = spin(ss, 'c', 10); const s2 = spin(ss, 'c', 10);
+  ok('slots детерминизм', JSON.stringify(s1) === JSON.stringify(s2));
+  ok('slots mult ≥ 0', spin(ss, 'c', 1).multiplier >= 0);
 }
 
 console.log(`selftest: ${passed} проверок пройдено ✓`);

@@ -11,6 +11,7 @@ import { genServerSeed, hashServerSeed, minePositions } from '../shared/provably
 import { minesMultiplier, maxSafeTiles, TILES } from '../shared/games/mines.js';
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
 import { chickenMultiplier, chickenDangers, lanesOf } from '../shared/games/chickenroad.js';
+import { spin as slotsSpin } from '../shared/games/slots.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
@@ -257,6 +258,25 @@ const routes = {
     json(res, 200, {
       result: 'cashout', step: g.step, multiplier: mult, payout,
       dangers: [...g.dangers], serverSeed: g.serverSeed, balance: getBalance(userId),
+    });
+  },
+
+  // --- Slots (мгновенный спин, pf раскрывается сразу) ---
+  'POST /api/slots/spin': async (req, res, body) => {
+    const userId = authUser(body);
+    if (!userId) return json(res, 401, { error: 'bad initData' });
+    const bet = Number(body.bet);
+    if (!(bet > 0)) return json(res, 400, { error: 'bad bet' });
+    if (!debit(userId, bet)) return json(res, 400, { error: 'insufficient balance' });
+    const serverSeed = genServerSeed();
+    const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
+    const result = slotsSpin(serverSeed, clientSeed, 0);
+    const payout = Math.round(bet * result.multiplier * 100) / 100;
+    if (payout > 0) addBalance(userId, payout);
+    json(res, 200, {
+      reels: result.reels, symbols: result.symbols, multiplier: result.multiplier,
+      bet, payout, serverSeedHash: hashServerSeed(serverSeed), serverSeed, clientSeed,
+      balance: getBalance(userId),
     });
   },
 };
