@@ -18,7 +18,8 @@ async function post<T = unknown>(path: string, body: Record<string, unknown> = {
   return data as T;
 }
 
-export interface Session { userId: string; balance: number }
+export interface BonusStatus { claimable: boolean; nextInMs: number }
+export interface Session { userId: string; balance: number; bonus?: BonusStatus }
 
 export const api = {
   session: () => post<Session>('/api/session'),
@@ -32,6 +33,7 @@ export const api = {
   chickenStep: (gameId: string) => post('/api/chicken/step', { gameId }),
   chickenCashout: (gameId: string) => post('/api/chicken/cashout', { gameId }),
   slotsSpin: (bet: number) => post('/api/slots/spin', { bet }),
+  claimBonus: () => post<{ claimed: boolean; amount: number; balance: number; nextInMs: number }>('/api/bonus/claim'),
 };
 
 // Инициализация Telegram WebApp (безопасно и в браузере).

@@ -51,3 +51,25 @@ export function debit(userId, amount) {
   dirty = true;
   return true;
 }
+
+// --- Ежедневный бонус ---
+export const BONUS_AMOUNT = 500;
+export const BONUS_INTERVAL = 24 * 60 * 60 * 1000; // 24ч
+
+export function bonusStatus(userId) {
+  const u = ensureUser(userId);
+  const elapsed = Date.now() - (u.lastBonus || 0);
+  const claimable = elapsed >= BONUS_INTERVAL;
+  return { claimable, nextInMs: claimable ? 0 : BONUS_INTERVAL - elapsed };
+}
+
+export function claimBonus(userId) {
+  const u = ensureUser(userId);
+  const st = bonusStatus(userId);
+  if (!st.claimable) {
+    return { claimed: false, amount: 0, balance: u.balance, nextInMs: st.nextInMs };
+  }
+  u.lastBonus = Date.now();
+  const balance = addBalance(userId, BONUS_AMOUNT); // addBalance ставит dirty → lastBonus тоже сохранится
+  return { claimed: true, amount: BONUS_AMOUNT, balance, nextInMs: BONUS_INTERVAL };
+}

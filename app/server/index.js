@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyInitData } from './telegramAuth.js';
-import { ensureUser, getBalance, addBalance, debit } from './store.js';
+import { ensureUser, getBalance, addBalance, debit, bonusStatus, claimBonus } from './store.js';
 import { genServerSeed, hashServerSeed, minePositions } from '../shared/provablyFair.js';
 import { minesMultiplier, maxSafeTiles, TILES } from '../shared/games/mines.js';
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
@@ -50,7 +50,13 @@ const routes = {
     const userId = authUser(body);
     if (!userId) return json(res, 401, { error: 'bad initData' });
     ensureUser(userId);
-    json(res, 200, { userId, balance: getBalance(userId) });
+    json(res, 200, { userId, balance: getBalance(userId), bonus: bonusStatus(userId) });
+  },
+
+  'POST /api/bonus/claim': async (req, res, body) => {
+    const userId = authUser(body);
+    if (!userId) return json(res, 401, { error: 'bad initData' });
+    json(res, 200, claimBonus(userId));
   },
 
   'POST /api/mines/start': async (req, res, body) => {

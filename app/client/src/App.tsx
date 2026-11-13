@@ -19,13 +19,28 @@ export default function App() {
   const [balance, setBalance] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [active, setActive] = useState<GameKey | null>(null);
+  const [bonusClaimable, setBonusClaimable] = useState(false);
 
   useEffect(() => {
     initTelegram();
     api.session()
-      .then((s) => setBalance(s.balance))
+      .then((s) => {
+        setBalance(s.balance);
+        setBonusClaimable(!!s.bonus?.claimable);
+      })
       .catch((e) => setErr(String(e?.message || e)));
   }, []);
+
+  const claimBonus = () => {
+    api.claimBonus()
+      .then((r) => {
+        if (r.claimed) {
+          setBalance(r.balance);
+          setBonusClaimable(false);
+        }
+      })
+      .catch((e) => setErr(String(e?.message || e)));
+  };
 
   return (
     <div className="app">
@@ -40,6 +55,11 @@ export default function App() {
 
       {active === null ? (
         <main className="lobby">
+          {bonusClaimable && (
+            <button className="bonus-banner" onClick={claimBonus}>
+              🎁 Забрать ежедневный бонус <b>+500 🪙</b>
+            </button>
+          )}
           <h1 className="lobby-title">Игры</h1>
           <div className="cards">
             {GAMES.map((g) => (

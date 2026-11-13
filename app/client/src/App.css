@@ -226,3 +226,12 @@ body {
 }
 .paytable span { background: var(--card2); padding: 4px 8px; border-radius: 8px; }
 .slots-game .verification { font-size: 11px; color: var(--muted); word-break: break-all; }
+
+/* --- Daily bonus --- */
+.bonus-banner {
+  width: 100%; border: none; cursor: pointer;
+  background: linear-gradient(135deg, #f5c518, #ffd94d); color: #2a2205;
+  font-weight: 800; font-size: 15px; padding: 14px; border-radius: 16px;
+  margin-bottom: 14px; box-shadow: var(--win-glow);
+}
+.bonus-banner:active { transform: scale(0.99); }
