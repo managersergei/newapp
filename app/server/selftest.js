@@ -84,7 +84,7 @@ ok(`slots теор. RTP ~0.97 (${theoreticalRTP().toFixed(3)})`, theoreticalRTP(
   let paid = 0; const N = 50000;
   for (let n = 0; n < N; n += 1) paid += spin(ss, 'c', n).multiplier;
   const rtp = paid / N; // ставка 1 на спин
-  ok(`slots эмпир. RTP ~0.93..0.99 (${rtp.toFixed(3)})`, rtp > 0.9 && rtp < 1.0);
+  ok(`slots эмпир. RTP ~теор.±5% (${rtp.toFixed(3)})`, Math.abs(rtp - theoreticalRTP()) < 0.05);
   const s1 = spin(ss, 'c', 10); const s2 = spin(ss, 'c', 10);
   ok('slots детерминизм', JSON.stringify(s1) === JSON.stringify(s2));
   ok('slots mult ≥ 0', spin(ss, 'c', 1).multiplier >= 0);
