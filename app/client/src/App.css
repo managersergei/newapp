@@ -262,3 +262,13 @@ body {
 .lb-rank { color: var(--muted); font-weight: 700; }
 .lb-lvl { color: var(--accent); font-weight: 700; font-size: 12px; }
 .lb-bal { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* --- Offer hero --- */
+.offer {
+  background: linear-gradient(135deg, #16343f, #1a2c38);
+  border: 1px solid #244150; border-radius: 18px;
+  padding: 18px; margin-bottom: 14px;
+}
+.offer-title { font-size: 20px; margin: 0 0 8px; color: var(--fg); }
+.offer-text { font-size: 13px; line-height: 1.5; color: var(--muted); margin: 0; }
+.offer-text b { color: var(--accent); }

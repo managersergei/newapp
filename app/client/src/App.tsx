@@ -68,7 +68,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <span className="logo">🎲 Hub</span>
+        <span className="logo">🎲 SpinNest</span>
         <span className="topbar-right">
           {level && (
             <span className="level-badge" title={`XP ${level.xp} · ещё ${level.xpForNext - level.xpInLevel} до ур. ${level.level + 1}`}>
@@ -88,6 +88,13 @@ export default function App() {
 
       {active === null ? (
         <main className="lobby">
+          <section className="offer">
+            <h2 className="offer-title">Честные игры. Настоящие шансы.</h2>
+            <p className="offer-text">
+              Бесплатные монеты на старт · <b>provably-fair</b> — каждую ставку можно проверить ·
+              ежедневный бонус · уровни и лидерборд. Без вложений, без обмана.
+            </p>
+          </section>
           {bonusClaimable && (
             <button className="bonus-banner" onClick={claimBonus}>
               🎁 Забрать ежедневный бонус <b>+500 🪙</b>
