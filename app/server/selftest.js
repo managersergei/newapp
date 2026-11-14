@@ -6,6 +6,7 @@ import { minePositions, genServerSeed, hashServerSeed, floatStream } from '../sh
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
 import { chickenMultiplier, chickenDangers, lanesOf } from '../shared/games/chickenroad.js';
 import { spin, theoreticalRTP } from '../shared/games/slots.js';
+import { minesOdds, crashReachProb, chickenOdds, slotsOdds } from '../shared/games/odds.js';
 
 let passed = 0;
 function ok(name, cond) { assert.ok(cond, name); passed += 1; }
@@ -87,6 +88,21 @@ ok(`slots теор. RTP ~0.97 (${theoreticalRTP().toFixed(3)})`, theoreticalRTP(
   const s1 = spin(ss, 'c', 10); const s2 = spin(ss, 'c', 10);
   ok('slots детерминизм', JSON.stringify(s1) === JSON.stringify(s2));
   ok('slots mult ≥ 0', spin(ss, 'c', 1).multiplier >= 0);
+}
+
+// 10. Odds (честный инфо-слой): значения правдивы и в диапазонах.
+{
+  const mo = minesOdds(3, 0);
+  ok('minesOdds: nextSafeProb = 22/25', Math.abs(mo.nextSafeProb - 22 / 25) < 1e-6);
+  ok('minesOdds: вероятность в [0,1]', mo.nextSafeProb >= 0 && mo.nextSafeProb <= 1);
+  ok('crashReachProb(2) ≈ 0.495', Math.abs(crashReachProb(2) - 0.495) < 0.001);
+  ok('crashReachProb(1) = 1', crashReachProb(1) === 1);
+  ok('crashReachProb падает с ростом x', crashReachProb(10) < crashReachProb(2));
+  const co = chickenOdds('easy', 0);
+  ok('chickenOdds easy q = 0.95', Math.abs(co.stepSurviveProb - 0.95) < 1e-6);
+  const so = slotsOdds();
+  ok('slotsOdds RTP ≈ теор. (округление 4 знака)', Math.abs(so.rtp - theoreticalRTP()) < 1e-3);
+  ok('slotsOdds: 6 комбинаций', so.combos.length === 6);
 }
 
 console.log(`selftest: ${passed} проверок пройдено ✓`);
