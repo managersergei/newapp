@@ -36,9 +36,19 @@ export const api = {
   slotsSpin: (bet: number) => post('/api/slots/spin', { bet }),
   claimBonus: () => post<{ claimed: boolean; amount: number; balance: number; nextInMs: number }>('/api/bonus/claim'),
   leaderboard: () => post<{ players: LbPlayer[] }>('/api/leaderboard'),
+  stats: () => post<StatsResponse>('/api/stats'),
 };
 
 export interface LbPlayer { id: string; balance: number; level: number }
+export interface StatsSummary {
+  totalUsers: number; active24h: number; active7d: number;
+  totalGames: number; byGame: { mines: number; crash: number; chicken: number; slots: number };
+}
+export interface StatsUser {
+  id: string; balance: number; level: number; lastSeen: number;
+  gamesPlayed: number; bonusesClaimed: number;
+}
+export interface StatsResponse { summary: StatsSummary; users: StatsUser[] }
 
 // Инициализация Telegram WebApp (безопасно и в браузере).
 export function initTelegram(): void {

@@ -5,6 +5,7 @@ import Mines from './games/Mines';
 import Crash from './games/Crash';
 import ChickenRoad from './games/ChickenRoad';
 import Slots from './games/Slots';
+import Stats from './games/Stats';
 import './App.css';
 
 type GameKey = 'mines' | 'crash' | 'chicken' | 'slots';
@@ -24,6 +25,7 @@ export default function App() {
   const [level, setLevel] = useState<LevelInfo | null>(null);
   const [boardOpen, setBoardOpen] = useState(false);
   const [board, setBoard] = useState<LbPlayer[] | null>(null);
+  const [statsOpen, setStatsOpen] = useState(false);
 
   const openBoard = () => {
     setBoardOpen(true);
@@ -86,7 +88,9 @@ export default function App() {
 
       {err && <div className="error">Ошибка связи: {err}</div>}
 
-      {active === null ? (
+      {statsOpen ? (
+        <Stats onBack={() => setStatsOpen(false)} />
+      ) : active === null ? (
         <main className="lobby">
           <section className="offer">
             <h2 className="offer-title">Честные игры. Настоящие шансы.</h2>
@@ -102,7 +106,10 @@ export default function App() {
           )}
           <div className="lobby-head">
             <h1 className="lobby-title">Игры</h1>
-            <button className="lb-open" onClick={openBoard}>🏆 Топ</button>
+            <span className="lobby-actions">
+              <button className="lb-open" onClick={openBoard}>🏆 Топ</button>
+              <button className="lb-open" onClick={() => setStatsOpen(true)}>📊 Стата</button>
+            </span>
           </div>
           {boardOpen && (
             <div className="leaderboard">
