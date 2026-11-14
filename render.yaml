@@ -1,0 +1,16 @@
+# Деплой на Render (пример). Хостинг поднимает владелец на своём аккаунте.
+# Render даёт HTTPS-URL — он и нужен Telegram для Mini App.
+services:
+  - type: web
+    name: spinnest
+    runtime: docker
+    dockerfilePath: ./app/Dockerfile
+    dockerContext: ./app
+    plan: free
+    envVars:
+      - key: BOT_TOKEN      # от @BotFather; включает проверку initData
+        sync: false
+      - key: ADMIN_IDS      # Telegram-ID админов через запятую (доступ к /api/stats)
+        sync: false
+      - key: PORT
+        value: "3000"
