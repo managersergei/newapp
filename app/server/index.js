@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyInitData } from './telegramAuth.js';
-import { ensureUser, getBalance, addBalance, debit, bonusStatus, claimBonus, addXp, levelInfo, topPlayers } from './store.js';
+import { ensureUser, getBalance, addBalance, debit, bonusStatus, claimBonus, addXp, levelInfo, topPlayers, touchUser, recordGame, statsSummary, userList } from './store.js';
 import { genServerSeed, hashServerSeed, minePositions } from '../shared/provablyFair.js';
 import { minesMultiplier, maxSafeTiles, TILES } from '../shared/games/mines.js';
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
@@ -17,6 +17,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const DEV = !BOT_TOKEN; // без токена — dev-режим (фиксированный игрок)
+const ADMIN_IDS = (process.env.ADMIN_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+function isAdmin(userId) {
+  if (DEV) return true; // локальная разработка
+  return ADMIN_IDS.length > 0 && ADMIN_IDS.includes(userId);
+}
 const CLIENT_DIR = path.join(__dirname, '..', 'client', 'dist');
 
 // Активные игры в памяти (этап 2 — вынести в стор).
@@ -50,6 +55,7 @@ const routes = {
     const userId = authUser(body);
     if (!userId) return json(res, 401, { error: 'bad initData' });
     ensureUser(userId);
+    touchUser(userId);
     json(res, 200, { userId, balance: getBalance(userId), bonus: bonusStatus(userId), level: levelInfo(userId) });
   },
 
@@ -63,6 +69,14 @@ const routes = {
     const userId = authUser(body);
     if (!userId) return json(res, 401, { error: 'bad initData' });
     json(res, 200, { players: topPlayers(20) });
+  },
+
+  // Аналитика по НАШИМ юзерам (админ-гейт). Данные только нашего приложения.
+  'POST /api/stats': async (req, res, body) => {
+    const userId = authUser(body);
+    if (!userId) return json(res, 401, { error: 'bad initData' });
+    if (!isAdmin(userId)) return json(res, 403, { error: 'forbidden' });
+    json(res, 200, { summary: statsSummary(), users: userList() });
   },
 
   'POST /api/mines/start': async (req, res, body) => {
@@ -79,6 +93,7 @@ const routes = {
     const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
     const nonce = 0;
     addXp(userId, 10);
+    recordGame(userId, 'mines');
     const mines = minePositions(serverSeed, clientSeed, nonce, mineCount, TILES);
     const gameId = crypto.randomUUID();
     games.set(gameId, {
@@ -151,6 +166,7 @@ const routes = {
     const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
     const nonce = 0;
     addXp(userId, 10);
+    recordGame(userId, 'crash');
     const point = crashPoint(serverSeed, clientSeed, nonce); // скрыт до конца
     const gameId = crypto.randomUUID();
     games.set(gameId, {
@@ -216,6 +232,7 @@ const routes = {
     const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
     const nonce = 0;
     addXp(userId, 10);
+    recordGame(userId, 'chicken');
     const dangers = chickenDangers(serverSeed, clientSeed, nonce, diff);
     const gameId = crypto.randomUUID();
     games.set(gameId, {
@@ -286,6 +303,7 @@ const routes = {
     const serverSeed = genServerSeed();
     const clientSeed = String(body.clientSeed || crypto.randomBytes(8).toString('hex')).slice(0, 64);
     addXp(userId, 10);
+    recordGame(userId, 'slots');
     const result = slotsSpin(serverSeed, clientSeed, 0);
     const payout = Math.round(bet * result.multiplier * 100) / 100;
     if (payout > 0) addBalance(userId, payout);

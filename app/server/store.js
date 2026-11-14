@@ -26,10 +26,59 @@ process.on('exit', persist);
 
 export function ensureUser(userId) {
   if (!db.users[userId]) {
-    db.users[userId] = { balance: START_COINS, createdAt: Date.now() };
+    const now = Date.now();
+    db.users[userId] = {
+      balance: START_COINS, createdAt: now, firstSeen: now, lastSeen: now,
+      gamesPlayed: 0, byGame: { mines: 0, crash: 0, chicken: 0, slots: 0 }, bonusesClaimed: 0,
+    };
     dirty = true;
   }
   return db.users[userId];
+}
+
+// --- Аналитика по НАШИМ юзерам (данные только нашего приложения) ---
+export function touchUser(userId) {
+  const u = ensureUser(userId);
+  u.lastSeen = Date.now();
+  dirty = true;
+  return u;
+}
+
+export function recordGame(userId, game) {
+  const u = ensureUser(userId);
+  u.gamesPlayed = (u.gamesPlayed || 0) + 1;
+  if (!u.byGame) u.byGame = { mines: 0, crash: 0, chicken: 0, slots: 0 };
+  if (game in u.byGame) u.byGame[game] += 1;
+  u.lastSeen = Date.now();
+  dirty = true;
+}
+
+export function statsSummary() {
+  const now = Date.now();
+  const users = Object.values(db.users);
+  const active = (ms) => users.filter((u) => now - (u.lastSeen || 0) <= ms).length;
+  const byGame = { mines: 0, crash: 0, chicken: 0, slots: 0 };
+  let totalGames = 0;
+  for (const u of users) {
+    for (const k of Object.keys(byGame)) byGame[k] += u.byGame?.[k] || 0;
+    totalGames += u.gamesPlayed || 0;
+  }
+  return {
+    totalUsers: users.length,
+    active24h: active(24 * 3600e3),
+    active7d: active(7 * 24 * 3600e3),
+    totalGames, byGame,
+  };
+}
+
+export function userList() {
+  return Object.entries(db.users)
+    .map(([id, u]) => ({
+      id, balance: u.balance, level: levelInfo(id).level,
+      lastSeen: u.lastSeen || 0, gamesPlayed: u.gamesPlayed || 0,
+      bonusesClaimed: u.bonusesClaimed || 0,
+    }))
+    .sort((a, b) => b.gamesPlayed - a.gamesPlayed);
 }
 
 export function getBalance(userId) {
@@ -96,6 +145,7 @@ export function claimBonus(userId) {
     return { claimed: false, amount: 0, balance: u.balance, nextInMs: st.nextInMs };
   }
   u.lastBonus = Date.now();
-  const balance = addBalance(userId, BONUS_AMOUNT); // addBalance ставит dirty → lastBonus тоже сохранится
+  u.bonusesClaimed = (u.bonusesClaimed || 0) + 1;
+  const balance = addBalance(userId, BONUS_AMOUNT); // addBalance ставит dirty → lastBonus/bonusesClaimed тоже сохранятся
   return { claimed: true, amount: BONUS_AMOUNT, balance, nextInMs: BONUS_INTERVAL };
 }
