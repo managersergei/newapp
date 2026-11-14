@@ -14,6 +14,17 @@ import { chickenMultiplier, chickenDangers, lanesOf } from '../shared/games/chic
 import { spin as slotsSpin } from '../shared/games/slots.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Загрузка server/.env (без зависимостей), если файл есть. Реальные env-переменные
+// (из хоста) имеют приоритет и не перезаписываются.
+try {
+  const envRaw = fs.readFileSync(path.join(__dirname, '.env'), 'utf8');
+  for (const line of envRaw.split('\n')) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*=\s*(.*?)\s*$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+} catch { /* .env нет — нормально */ }
+
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const DEV = !BOT_TOKEN; // без токена — dev-режим (фиксированный игрок)
