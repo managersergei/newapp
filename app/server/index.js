@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyInitData } from './telegramAuth.js';
-import { ensureUser, getBalance, addBalance, debit, bonusStatus, claimBonus, addXp, levelInfo, topPlayers, touchUser, recordGame, statsSummary, userList } from './store.js';
+import { ensureUser, getBalance, addBalance, debit, bonusStatus, claimBonus, addXp, levelInfo, topPlayers, touchUser, recordGame, statsSummary, userList, listSignals, addSignal, removeSignal } from './store.js';
 import { genServerSeed, hashServerSeed, minePositions } from '../shared/provablyFair.js';
 import { minesMultiplier, maxSafeTiles, TILES } from '../shared/games/mines.js';
 import { crashPoint, crashMultiplierAt } from '../shared/games/crash.js';
@@ -80,6 +80,28 @@ const routes = {
     const userId = authUser(body);
     if (!userId) return json(res, 401, { error: 'bad initData' });
     json(res, 200, { players: topPlayers(20) });
+  },
+
+  // Сигналы: публичный список для всех юзеров.
+  'POST /api/signals': async (req, res, body) => {
+    const userId = authUser(body);
+    if (!userId) return json(res, 401, { error: 'bad initData' });
+    json(res, 200, { signals: listSignals() });
+  },
+
+  // Админ: добавить/удалить сигнал вручную. Автоподтяжки извне нет.
+  'POST /api/signals/admin': async (req, res, body) => {
+    const userId = authUser(body);
+    if (!userId) return json(res, 401, { error: 'bad initData' });
+    if (!isAdmin(userId)) return json(res, 403, { error: 'forbidden' });
+    if (body.action === 'add') {
+      const s = addSignal({ game: body.game, title: body.title, body: body.body });
+      return json(res, 200, { ok: true, signal: s });
+    }
+    if (body.action === 'remove' && body.id) {
+      return json(res, 200, { ok: removeSignal(String(body.id)) });
+    }
+    json(res, 400, { error: 'bad action' });
   },
 
   // Аналитика по НАШИМ юзерам (админ-гейт). Данные только нашего приложения.

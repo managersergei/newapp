@@ -284,3 +284,36 @@ body {
 .stats-row { display: grid; grid-template-columns: 1.4fr repeat(4, 0.7fr) 1.3fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid #22303f; align-items: center; white-space: nowrap; }
 .stats-row:last-child { border-bottom: none; }
 .export-btn { background: var(--gold); color: #2a2205; border: none; font-weight: 800; padding: 14px; border-radius: 14px; font-size: 15px; cursor: pointer; }
+
+/* --- Signals --- */
+.signals-screen { display: flex; flex-direction: column; gap: 12px; }
+.signal-card {
+  position: relative; background: var(--card); border-radius: 14px; padding: 14px 14px 12px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.signal-game {
+  align-self: flex-start;
+  background: rgba(0,231,1,0.14); color: var(--accent);
+  padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.3px;
+}
+.signal-title { font-size: 15px; font-weight: 700; color: var(--fg); }
+.signal-body { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.signal-time { font-size: 11px; color: var(--muted); }
+.signal-remove {
+  position: absolute; top: 8px; right: 8px; background: transparent; border: none;
+  color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px 8px; border-radius: 8px;
+}
+.signal-remove:hover { background: rgba(237,65,99,0.14); color: var(--danger); }
+.admin-form {
+  background: var(--card); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+  border: 1px solid #2c3850;
+}
+.admin-form input, .admin-form textarea {
+  background: var(--card2); border: 1px solid #2c3850; color: var(--fg);
+  padding: 10px 12px; border-radius: 10px; font-size: 14px; font-family: inherit;
+}
+.admin-form textarea { min-height: 80px; resize: vertical; }
+.add-btn {
+  background: var(--accent); color: #05210a; border: none; font-weight: 800;
+  padding: 12px; border-radius: 12px; font-size: 14px; cursor: pointer;
+}

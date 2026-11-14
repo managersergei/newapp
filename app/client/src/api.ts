@@ -37,7 +37,13 @@ export const api = {
   claimBonus: () => post<{ claimed: boolean; amount: number; balance: number; nextInMs: number }>('/api/bonus/claim'),
   leaderboard: () => post<{ players: LbPlayer[] }>('/api/leaderboard'),
   stats: () => post<StatsResponse>('/api/stats'),
+  signals: () => post<{ signals: Signal[] }>('/api/signals'),
+  signalAdd: (game: string, title: string, body: string) =>
+    post<{ ok: boolean; signal: Signal }>('/api/signals/admin', { action: 'add', game, title, body }),
+  signalRemove: (id: string) => post<{ ok: boolean }>('/api/signals/admin', { action: 'remove', id }),
 };
+
+export interface Signal { id: string; game: string; title: string; body: string; createdAt: number }
 
 export interface LbPlayer { id: string; balance: number; level: number }
 export interface StatsSummary {

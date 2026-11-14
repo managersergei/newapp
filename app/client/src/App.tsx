@@ -6,6 +6,7 @@ import Crash from './games/Crash';
 import ChickenRoad from './games/ChickenRoad';
 import Slots from './games/Slots';
 import Stats from './games/Stats';
+import Signals from './games/Signals';
 import './App.css';
 
 type GameKey = 'mines' | 'crash' | 'chicken' | 'slots';
@@ -26,6 +27,7 @@ export default function App() {
   const [boardOpen, setBoardOpen] = useState(false);
   const [board, setBoard] = useState<LbPlayer[] | null>(null);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [signalsOpen, setSignalsOpen] = useState(false);
 
   const openBoard = () => {
     setBoardOpen(true);
@@ -88,7 +90,9 @@ export default function App() {
 
       {err && <div className="error">Ошибка связи: {err}</div>}
 
-      {statsOpen ? (
+      {signalsOpen ? (
+        <Signals onBack={() => setSignalsOpen(false)} />
+      ) : statsOpen ? (
         <Stats onBack={() => setStatsOpen(false)} />
       ) : active === null ? (
         <main className="lobby">
@@ -107,6 +111,7 @@ export default function App() {
           <div className="lobby-head">
             <h1 className="lobby-title">Игры</h1>
             <span className="lobby-actions">
+              <button className="lb-open" onClick={() => setSignalsOpen(true)}>📡 Сигналы</button>
               <button className="lb-open" onClick={openBoard}>🏆 Топ</button>
               <button className="lb-open" onClick={() => setStatsOpen(true)}>📊 Стата</button>
             </span>

@@ -119,6 +119,30 @@ export function levelInfo(userId) {
   return { xp, level, xpInLevel: xp - base, xpForNext: next - base };
 }
 
+// --- Сигналы (вводятся админом вручную, никаких внешних источников) ---
+// Структура: { id, game, title, body, createdAt }
+if (!db.signals) db.signals = [];
+
+export function listSignals() {
+  return [...db.signals].sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export function addSignal({ game, title, body }) {
+  const id = Math.random().toString(36).slice(2, 10);
+  const s = { id, game: String(game || 'общее').slice(0, 24), title: String(title || '').slice(0, 120), body: String(body || '').slice(0, 1000), createdAt: Date.now() };
+  db.signals.unshift(s);
+  if (db.signals.length > 100) db.signals.length = 100;
+  dirty = true;
+  return s;
+}
+
+export function removeSignal(id) {
+  const n = db.signals.length;
+  db.signals = db.signals.filter((s) => s.id !== id);
+  dirty = true;
+  return db.signals.length < n;
+}
+
 // Топ игроков по балансу (для лидерборда).
 export function topPlayers(limit = 20) {
   return Object.entries(db.users)
