@@ -1,16 +1,15 @@
-# Деплой на Render (пример). Хостинг поднимает владелец на своём аккаунте.
-# Render даёт HTTPS-URL — он и нужен Telegram для Mini App.
+# Деплой на Render. Хостинг — на аккаунте владельца. rootDir: ./app означает,
+# что весь сервис собирается из папки app/ (Dockerfile и контекст — там).
 services:
   - type: web
     name: spinnest
     runtime: docker
-    dockerfilePath: ./app/Dockerfile
-    dockerContext: ./app
+    rootDir: ./app
     plan: free
     envVars:
       - key: BOT_TOKEN      # от @BotFather; включает проверку initData
         sync: false
-      - key: ADMIN_IDS      # Telegram-ID админов через запятую (доступ к /api/stats)
+      - key: ADMIN_IDS      # Telegram-ID админов через запятую (доступ к /api/stats и форме сигналов)
         sync: false
       - key: PORT
         value: "3000"
