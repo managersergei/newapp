@@ -1,15 +1,13 @@
-# Деплой на Render. Хостинг — на аккаунте владельца. rootDir: ./app означает,
-# что весь сервис собирается из папки app/ (Dockerfile и контекст — там).
+# Деплой на Render. Dockerfile на корне репы — ничего больше настраивать не надо.
 services:
   - type: web
     name: spinnest
     runtime: docker
-    rootDir: ./app
     plan: free
     envVars:
       - key: BOT_TOKEN      # от @BotFather; включает проверку initData
         sync: false
-      - key: ADMIN_IDS      # Telegram-ID админов через запятую (доступ к /api/stats и форме сигналов)
+      - key: ADMIN_IDS      # Telegram-ID админов через запятую
         sync: false
       - key: PORT
         value: "3000"
