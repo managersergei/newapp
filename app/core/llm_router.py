@@ -17,6 +17,22 @@ PHOTO_TAG_RE = re.compile(
     re.IGNORECASE,
 )
 VOICE_TAG_RE = re.compile(r"<voice\s*/?>", re.IGNORECASE)
+THOUGHT_TAG_RE = re.compile(r"<thought>(.*?)</thought>", re.IGNORECASE | re.DOTALL)
+MOOD_TAG_RE = re.compile(r"<mood>(.*?)</mood>", re.IGNORECASE | re.DOTALL)
+CHOICES_TAG_RE = re.compile(r"<choices>(.*?)</choices>", re.IGNORECASE | re.DOTALL)
+
+# Living mood vocabulary — drives UI accent colour and tone hinting.
+MOOD_VOCAB = (
+    "teasing",
+    "composed",
+    "flustered",
+    "jealous",
+    "aroused",
+    "vulnerable",
+    "obsessed",
+    "playful",
+    "intriguing",
+)
 
 USER_PHOTO_INTENT_RE = re.compile(
     r"(скинь\s+фот|пришли\s+фот|покажи\s+себя|покажи\s+в\s+ч[её]м|селфи|фотку|фото\s+сейчас|"
@@ -39,6 +55,14 @@ class GenerationResult:
     trigger_voice: bool = False
     tokens_used: int = 0
     model_used: str = "local_sim"
+    # v2.0: Read Her Mind + Dynamic Mood + Plot-Choice Chips
+    inner_thought: str = ""
+    mood: str = "intriguing"
+    suggested_choices: List[str] = None  # type: ignore[assignment]
+
+    def __post_init__(self) -> None:
+        if self.suggested_choices is None:
+            self.suggested_choices = []
 
 
 def build_system_prompt(
@@ -81,7 +105,11 @@ def build_system_prompt(
             "4. Если он просит фото или момент в сцене идеально подходит для горячего селфи — добавь в самый конец ответа "
             'тег <photo rating="tease" prompt="close-up mirror selfie in current outfit and lighting"/> '
             '(или rating="nsfw" на уровнях близости 3–5).\n'
-            "5. Если момент очень интимный или он просит записать голосовое — добавь в конец тег <voice/>."
+            "5. Если момент очень интимный или он просит записать голосовое — добавь в конец тег <voice/>.\n"
+            "6. В КОНЕЦ ответа добавь скрытый блок состояния (не показывается юзеру, парсится сервером):\n"
+            "   <mood>одно слово из: teasing, composed, flustered, jealous, aroused, vulnerable, obsessed, playful, intriguing</mood>\n"
+            "   <thought>1-2 коротких предложения — что ты реально ДУМАЕШЬ прямо сейчас (контраст с тем, что сказала вслух), от первого лица.</thought>\n"
+            "   <choices>вариант1; вариант2; вариант3</choices> — ровно 2 или 3 коротких (≤40 символов) варианта следующего шага юзера, через точку с запятой."
         )
     else:
         blocks.append(
@@ -92,7 +120,11 @@ def build_system_prompt(
             "4. When he asks for a photo or tension peaks, append "
             '<photo rating="tease" prompt="candid selfie matching current outfit and location"/> '
             '(use rating="nsfw" at intimacy levels 3-5).\n'
-            "5. When he asks to hear your voice or during intimate whispers, append <voice/>."
+            "5. When he asks to hear your voice or during intimate whispers, append <voice/>.\n"
+            "6. At the END of the reply add a hidden state block (not shown to the user, server-parsed):\n"
+            "   <mood>one word from: teasing, composed, flustered, jealous, aroused, vulnerable, obsessed, playful, intriguing</mood>\n"
+            "   <thought>1-2 short first-person sentences revealing what you REALLY think right now (contrast with what you said out loud).</thought>\n"
+            "   <choices>option1; option2; option3</choices> — exactly 2 or 3 short (≤40 chars) possible next-step actions for the user, semicolon-separated."
         )
 
     return "\n\n".join(blocks)
@@ -108,6 +140,9 @@ def _parse_control_tags(
     photo_rating = stage.max_photo_rating
     photo_prompt = ""
     trigger_voice = False
+    inner_thought = ""
+    mood = "intriguing"
+    suggested_choices: List[str] = []
 
     m_photo = PHOTO_TAG_RE.search(raw_text)
     if m_photo:
@@ -123,6 +158,30 @@ def _parse_control_tags(
     if VOICE_TAG_RE.search(raw_text):
         trigger_voice = True
         raw_text = VOICE_TAG_RE.sub("", raw_text)
+
+    # Hidden state block: thought, mood, choices
+    m_thought = THOUGHT_TAG_RE.search(raw_text)
+    if m_thought:
+        inner_thought = m_thought.group(1).strip()
+        raw_text = THOUGHT_TAG_RE.sub("", raw_text)
+
+    m_mood = MOOD_TAG_RE.search(raw_text)
+    if m_mood:
+        mood_candidate = m_mood.group(1).strip().lower()
+        if mood_candidate in MOOD_VOCAB:
+            mood = mood_candidate
+        raw_text = MOOD_TAG_RE.sub("", raw_text)
+
+    m_choices = CHOICES_TAG_RE.search(raw_text)
+    if m_choices:
+        raw_choices = m_choices.group(1)
+        for piece in re.split(r"[;\n]|\s—\s", raw_choices):
+            piece = piece.strip(" -•\t")
+            if 2 <= len(piece) <= 48:
+                suggested_choices.append(piece)
+            if len(suggested_choices) == 3:
+                break
+        raw_text = CHOICES_TAG_RE.sub("", raw_text)
 
     # Guarantee multimodal trigger when user explicitly asked for photo/voice
     if not trigger_photo and USER_PHOTO_INTENT_RE.search(user_text):
@@ -145,7 +204,75 @@ def _parse_control_tags(
         photo_rating=photo_rating,
         photo_scene_prompt=photo_prompt,
         trigger_voice=trigger_voice,
+        inner_thought=inner_thought,
+        mood=mood,
+        suggested_choices=suggested_choices,
     )
+
+
+_SIM_CHOICES_RU = {
+    "strict_boss": (
+        "подойти к столу вплотную",
+        "спросить что у неё под пиджаком",
+        "уйти, пока не поздно",
+    ),
+    "bold_neighbor": (
+        "попросить фото прямо сейчас",
+        "сказать что скучал",
+        "позвать её к себе",
+    ),
+    "neon_gamer": (
+        "присоединиться к стриму",
+        "написать что-то безумное в чат",
+        "попросить её шёпотом",
+    ),
+    "default": (
+        "спросить что она думает",
+        "попросить селфи",
+        "сказать правду в лоб",
+    ),
+}
+_SIM_CHOICES_EN = {
+    "strict_boss": ("step closer to her desk", "ask what's under the blazer", "back off while you can"),
+    "bold_neighbor": ("ask for a selfie now", "say you missed her", "invite her over"),
+    "neon_gamer": ("join the stream", "drop a crazy line in chat", "whisper something only she hears"),
+    "default": ("ask what she's thinking", "ask for a selfie", "say the honest thing"),
+}
+
+_SIM_THOUGHTS_RU = {
+    "strict_boss": "держу дистанцию голосом, но пульс уже в горле — ещё один его шаг и я сама расстегну верхнюю пуговицу.",
+    "bold_neighbor": "я весь вечер ждала, когда он напишет первым, и не признаюсь — пусть думает, что мне всё равно.",
+    "neon_gamer": "рейд закончится и я одна в комнате, а он смотрит в камеру так, будто уже там.",
+    "default": "хочу подтвердить, что я ему нужна прямо сейчас, а не завтра.",
+}
+_SIM_THOUGHTS_EN = {
+    "strict_boss": "my voice stays sharp but my pulse is already racing — one more step from him and I undo the top button myself.",
+    "bold_neighbor": "I've been waiting for him to message first all evening and I'm not about to admit it.",
+    "neon_gamer": "the raid will end and the room will be quiet — I want him there before it does.",
+    "default": "I want proof he needs me right now, not tomorrow.",
+}
+
+_SIM_MOODS = {
+    "strict_boss": "composed",
+    "bold_neighbor": "playful",
+    "neon_gamer": "teasing",
+    "default": "intriguing",
+}
+
+
+def _append_state_tags(body: str, persona: Persona, lang: str, mood_override: str | None = None) -> str:
+    """Attach <mood>/<thought>/<choices> to a simulator body so the parser can extract them."""
+    arche = persona.archetype if persona.archetype in _SIM_CHOICES_RU else "default"
+    is_ru = lang.startswith("ru")
+    choices = (_SIM_CHOICES_RU if is_ru else _SIM_CHOICES_EN)[arche]
+    thought = (_SIM_THOUGHTS_RU if is_ru else _SIM_THOUGHTS_EN)[arche]
+    mood = mood_override or _SIM_MOODS.get(arche, "intriguing")
+    tags = (
+        f"\n<mood>{mood}</mood>"
+        f"<thought>{thought}</thought>"
+        f"<choices>{'; '.join(choices)}</choices>"
+    )
+    return body + tags
 
 
 def _simulate_local_in_character_reply(
@@ -165,16 +292,18 @@ def _simulate_local_in_character_reply(
 
     if is_ru:
         if wants_photo:
-            return (
+            body = (
                 f"*чуть прикусывает губу и наводит камеру телефона в полумраке* "
                 f"только не говори потом, что не можешь сосредоточиться{addr}... держи, только для тебя. "
                 f'<photo rating="{stage.max_photo_rating}" prompt="intimate candid mirror selfie, moody ambient light"/>'
             )
+            return _append_state_tags(body, persona, lang, mood_override="aroused")
         if wants_voice:
-            return (
+            body = (
                 f"*подносит телефон совсем близко к губам, переходя на тихий шёпот* "
                 f"слушай сюда{addr}... мне нравится, когда ты так просишь. <voice/>"
             )
+            return _append_state_tags(body, persona, lang, mood_override="flustered")
         templates = {
             "strict_boss": (
                 f"*медленно закрывает ноутбук и опирается бедром о край стола, глядя прямо на тебя* "
@@ -194,18 +323,20 @@ def _simulate_local_in_character_reply(
             persona.archetype,
             f"*смотрит на экран с тёплой полуулыбкой* мне нравится, куда заходит наш разговор{addr}. а если я подойду ещё ближе — не растеряешься?",
         )
-        return body
+        return _append_state_tags(body, persona, lang)
 
     if wants_photo:
-        return (
+        body = (
             f"*tilts her phone toward the mirror with a slow, teasing smile* "
             f"don't blame me if you can't focus after this{addr}... "
             f'<photo rating="{stage.max_photo_rating}" prompt="intimate candid mirror selfie, warm ambient lighting"/>'
         )
-    return (
+        return _append_state_tags(body, persona, lang, mood_override="aroused")
+    body = (
         f"*leans closer, voice dropping low* you really know how to keep my attention{addr}. "
         f"tell me what you'd do if you were right here next to me."
     )
+    return _append_state_tags(body, persona, lang)
 
 
 async def generate_roleplay_reply(

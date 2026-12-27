@@ -178,6 +178,13 @@ class Message(Base):
         Integer, ForeignKey("vault_media.id", ondelete="SET NULL"), nullable=True
     )
     tokens_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    # v2.0: Read-Her-Mind + Dynamic Mood + Plot-Choice Chips
+    inner_thought: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    mood: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    suggested_choices_json: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    thought_revealed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     relationship: Mapped["Relationship"] = relationship("Relationship", back_populates="messages")

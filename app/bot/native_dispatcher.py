@@ -306,12 +306,41 @@ class NativeTelegramDispatcher:
                 kb = _kb_chat_actions(user.lang_code) if i == len(bubbles) - 1 else None
                 await self.client.send_message(chat_id, b, reply_markup=kb)
 
-            db.add(DbMessage(relationship_id=rel.id, role="assistant", content=gen.reply_text, tokens_used=gen.tokens_used))
+            assistant_msg = DbMessage(
+                relationship_id=rel.id,
+                role="assistant",
+                content=gen.reply_text,
+                tokens_used=gen.tokens_used,
+                inner_thought=gen.inner_thought or None,
+                mood=gen.mood,
+                suggested_choices_json=list(gen.suggested_choices) if gen.suggested_choices else None,
+                thought_revealed=bool(user.is_vip or rel.intimacy_level >= 3),
+            )
+            db.add(assistant_msg)
             await state_store.append_turn(rel.id, "assistant", gen.reply_text)
 
             rel.intimacy_xp = (rel.intimacy_xp or 0) + XP_REWARDS["chat_turn"]
             rel.intimacy_level = compute_level_for_xp(rel.intimacy_xp)
             await db.commit()
+            await db.refresh(assistant_msg)
+
+            # Plot-Choice Chips + Read-Her-Mind nudge in TG: one extra message with up to 3 chips.
+            chip_rows: List[List[Dict[str, Any]]] = []
+            if gen.suggested_choices:
+                for idx, choice in enumerate(gen.suggested_choices[:3]):
+                    label = choice[:48]
+                    chip_rows.append([{"text": label, "callback_data": f"act_choice:{assistant_msg.id}:{idx}"}])
+            if gen.inner_thought:
+                thought_label = (
+                    "🫦 Прочитать её мысли" if user.lang_code.startswith("ru") else "🫦 Read her mind"
+                )
+                chip_rows.append([{"text": thought_label, "callback_data": f"read_mind:{assistant_msg.id}"}])
+            if chip_rows:
+                await self.client.send_message(
+                    chat_id,
+                    "·" if not user.lang_code.startswith("ru") else "·",
+                    reply_markup={"inline_keyboard": chip_rows},
+                )
 
             if gen.trigger_voice:
                 can_v = False
@@ -435,6 +464,56 @@ class NativeTelegramDispatcher:
                     )
                 elif data == "open_partner":
                     await self._send_partner_info(db, chat_id, user)
+                elif data.startswith("act_choice:"):
+                    try:
+                        _, msg_id_s, idx_s = data.split(":")
+                        msg_id, idx = int(msg_id_s), int(idx_s)
+                    except (ValueError, IndexError):
+                        return
+                    asst_msg = (
+                        await db.execute(select(DbMessage).where(DbMessage.id == msg_id))
+                    ).scalar_one_or_none()
+                    if asst_msg is None or not asst_msg.suggested_choices_json:
+                        return
+                    rel_for_msg = (
+                        await db.execute(select(Relationship).where(Relationship.id == asst_msg.relationship_id))
+                    ).scalar_one_or_none()
+                    if rel_for_msg is None or rel_for_msg.user_id != user.id:
+                        return
+                    if 0 <= idx < len(asst_msg.suggested_choices_json):
+                        chosen_text = asst_msg.suggested_choices_json[idx]
+                        await self._handle_chat_turn(db, chat_id, user, chosen_text)
+                elif data.startswith("read_mind:"):
+                    try:
+                        msg_id = int(data.split(":", 1)[1])
+                    except ValueError:
+                        return
+                    asst_msg = (
+                        await db.execute(select(DbMessage).where(DbMessage.id == msg_id))
+                    ).scalar_one_or_none()
+                    if asst_msg is None or asst_msg.role != "assistant" or not asst_msg.inner_thought:
+                        return
+                    rel_for_msg = (
+                        await db.execute(select(Relationship).where(Relationship.id == asst_msg.relationship_id))
+                    ).scalar_one_or_none()
+                    if rel_for_msg is None or rel_for_msg.user_id != user.id:
+                        return
+                    is_ru = user.lang_code.startswith("ru")
+                    if not asst_msg.thought_revealed:
+                        if user.is_vip or rel_for_msg.intimacy_level >= 3:
+                            asst_msg.thought_revealed = True
+                        else:
+                            if (user.energy_balance or 0) < 1:
+                                await self.client.send_message(
+                                    chat_id,
+                                    "Нужна 1 Energy чтобы заглянуть ей в голову." if is_ru else "Need 1 Energy to read her mind.",
+                                )
+                                return
+                            user.energy_balance -= 1
+                            asst_msg.thought_revealed = True
+                        await db.commit()
+                    header = "💭 её мысли сейчас:" if is_ru else "💭 she's thinking:"
+                    await self.client.send_message(chat_id, f"{header}\n\n*{asst_msg.inner_thought}*")
                 elif data.startswith("buy_stars:"):
                     _, code, disc = data.split(":")
                     await send_stars_invoice_in_chat(self.client, chat_id, code, user.id, user.lang_code, discount_pct=int(disc))

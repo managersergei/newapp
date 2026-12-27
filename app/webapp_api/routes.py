@@ -522,7 +522,17 @@ async def tma_direct_chat(
         overused_phrases=overused,
     )
 
-    db.add(DbMessage(relationship_id=rel.id, role="assistant", content=gen.reply_text, tokens_used=gen.tokens_used))
+    assistant_msg = DbMessage(
+        relationship_id=rel.id,
+        role="assistant",
+        content=gen.reply_text,
+        tokens_used=gen.tokens_used,
+        inner_thought=gen.inner_thought or None,
+        mood=gen.mood,
+        suggested_choices_json=list(gen.suggested_choices) if gen.suggested_choices else None,
+        thought_revealed=bool(user.is_vip or rel.intimacy_level >= 3),
+    )
+    db.add(assistant_msg)
     await state_store.append_turn(rel.id, "assistant", gen.reply_text)
     rel.intimacy_xp = (rel.intimacy_xp or 0) + XP_REWARDS["chat_turn"]
     rel.intimacy_level = compute_level_for_xp(rel.intimacy_xp)
@@ -534,6 +544,7 @@ async def tma_direct_chat(
     rel.proactive_pings_sent = 0
     user.touch_activity(now_utc)
     await db.commit()
+    await db.refresh(assistant_msg)
 
     await update_relationship_memory_and_scene(db, rel, await state_store.get_recent_turns(rel.id, limit=10))
 
@@ -583,10 +594,60 @@ async def tma_direct_chat(
 
     return {
         "reply": gen.reply_text,
+        "assistant_message_id": assistant_msg.id,
+        "mood": gen.mood,
+        "suggested_choices": gen.suggested_choices,
+        "has_hidden_thought": bool(gen.inner_thought),
+        "thought_revealed": assistant_msg.thought_revealed,
+        "thought_cost_energy": 0 if assistant_msg.thought_revealed else 1,
+        "inner_thought": gen.inner_thought if assistant_msg.thought_revealed else None,
         "energy_balance": user.energy_balance,
         "intimacy": progress_to_next_level(rel.intimacy_xp),
         "scene_state": rel.scene_state_json,
         "photo": photo_card,
+    }
+
+
+class RevealThoughtRequest(BaseModel):
+    message_id: int
+
+
+@router.post("/reveal-thought")
+async def tma_reveal_thought(
+    req: RevealThoughtRequest,
+    user: User = Depends(get_current_webapp_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Reveal a previously-hidden inner_thought on an assistant Message. Deducts 1 Energy for non-VIP users at L<3."""
+    msg = (
+        await db.execute(select(DbMessage).where(DbMessage.id == req.message_id))
+    ).scalar_one_or_none()
+    if msg is None or msg.role != "assistant" or not msg.inner_thought:
+        raise HTTPException(status_code=404, detail="No inner thought found for this message")
+
+    # IDOR guard: the message must belong to a relationship owned by this user.
+    rel = (
+        await db.execute(select(Relationship).where(Relationship.id == msg.relationship_id))
+    ).scalar_one_or_none()
+    if rel is None or rel.user_id != user.id:
+        raise HTTPException(status_code=403, detail="Message does not belong to this user")
+
+    if not msg.thought_revealed:
+        if user.is_vip or rel.intimacy_level >= 3:
+            msg.thought_revealed = True
+        else:
+            if (user.energy_balance or 0) < 1:
+                raise HTTPException(status_code=402, detail="Need 1 Energy to read her mind")
+            user.energy_balance -= 1
+            msg.thought_revealed = True
+        await db.commit()
+
+    return {
+        "ok": True,
+        "message_id": msg.id,
+        "inner_thought": msg.inner_thought,
+        "mood": msg.mood,
+        "energy_balance": user.energy_balance,
     }
 
 
