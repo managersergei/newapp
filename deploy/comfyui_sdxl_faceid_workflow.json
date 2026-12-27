@@ -1,0 +1,93 @@
+{
+  "_meta": {
+    "title": "VelvetPulse Production ComfyUI Workflow — SDXL Realism + IPAdapter FaceID Plus v2 (21+ Locked)",
+    "usage": "Deploy on RunPod Serverless (runpod/worker-comfyui:latest-sdxl) and set RUNPOD_COMFY_ENDPOINT_ID in .env"
+  },
+  "1": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "juggernautXL_v9Rdphoto2Lightning.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "LoadImageFromUrl",
+    "inputs": {
+      "url": "{{FACE_REF_URL}}"
+    }
+  },
+  "3": {
+    "class_type": "IPAdapterUnifiedLoaderFaceID",
+    "inputs": {
+      "model": ["1", 0],
+      "preset": "FACEID PLUS V2",
+      "lora_strength": 0.65,
+      "provider": "CUDA"
+    }
+  },
+  "4": {
+    "class_type": "IPAdapterFaceID",
+    "inputs": {
+      "model": ["3", 0],
+      "ipadapter": ["3", 1],
+      "image": ["2", 0],
+      "weight": 0.88,
+      "weight_faceidv2": 1.15,
+      "weight_type": "linear",
+      "combine_embeds": "concat",
+      "start_at": 0.0,
+      "end_at": 0.95,
+      "embeds_scaling": "V only"
+    }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["1", 1],
+      "text": "{{POSITIVE_PROMPT}}"
+    }
+  },
+  "6": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": ["1", 1],
+      "text": "{{LOCKED_NEGATIVE_PROMPT}}"
+    }
+  },
+  "7": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": 832,
+      "height": 1152,
+      "batch_size": 1
+    }
+  },
+  "8": {
+    "class_type": "KSampler",
+    "inputs": {
+      "seed": "{{SEED}}",
+      "steps": 24,
+      "cfg": 5.5,
+      "sampler_name": "dpmpp_2m_sde",
+      "scheduler": "karras",
+      "denoise": 1.0,
+      "model": ["4", 0],
+      "positive": ["5", 0],
+      "negative": ["6", 0],
+      "latent_image": ["7", 0]
+    }
+  },
+  "9": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": ["8", 0],
+      "vae": ["1", 2]
+    }
+  },
+  "10": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "filename_prefix": "velvetpulse_vault",
+      "images": ["9", 0]
+    }
+  }
+}

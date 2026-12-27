@@ -1,0 +1,182 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.billing.catalog import ProductSpec, get_product
+from app.config import settings
+from app.core.intimacy import compute_level_for_xp
+from app.db.models import Relationship, Transaction, User, VaultMedia
+
+
+@dataclass
+class SettlementOutcome:
+    already_processed: bool
+    transaction: Transaction
+    product: ProductSpec
+    energy_added: int
+    new_intimacy_level: int
+    leveled_up: bool
+    unlocked_vault_id: Optional[int]
+
+
+async def settle_paid_transaction(
+    db: AsyncSession,
+    *,
+    user: User,
+    provider: str,  # tg_stars | cryptopay | sbp
+    external_tx_id: str,
+    product_code: str,
+    amount: float,
+    currency: str,
+    relationship: Optional[Relationship] = None,
+    vault_media_id: Optional[int] = None,
+    extra_payload: Optional[Dict[str, Any]] = None,
+) -> SettlementOutcome:
+    """
+    Idempotently records payment, grants energy / VIP / Vault unlock / Intimacy XP,
+    applies Crypto +25% bonus when paid via CryptoPay, and credits 35% Partner RevShare.
+    """
+    existing = (
+        await db.execute(select(Transaction).where(Transaction.external_tx_id == external_tx_id))
+    ).scalar_one_or_none()
+    product = get_product(product_code)
+    if product is None:
+        raise ValueError(f"Unknown product_code: {product_code}")
+
+    if existing is not None and existing.status == "paid":
+        lvl = relationship.intimacy_level if relationship else 1
+        return SettlementOutcome(
+            already_processed=True,
+            transaction=existing,
+            product=product,
+            energy_added=0,
+            new_intimacy_level=lvl,
+            leveled_up=False,
+            unlocked_vault_id=existing.vault_media_id,
+        )
+
+    # Calculate USD net equivalent for analytics & RevShare
+    if currency == "XTR":
+        usd_equiv = round(amount * settings.stars_to_usd_net_rate, 4)
+        user.total_stars_spent = (user.total_stars_spent or 0) + int(amount)
+    elif currency in ("USDT", "USD"):
+        usd_equiv = round(float(amount), 4)
+        user.total_usd_spent = round((user.total_usd_spent or 0.0) + usd_equiv, 4)
+    elif currency == "TON":
+        usd_equiv = round(float(amount) * 5.2, 4)
+        user.total_usd_spent = round((user.total_usd_spent or 0.0) + usd_equiv, 4)
+    elif currency == "RUB":
+        usd_equiv = round(float(amount) / 92.0, 4)
+        user.total_usd_spent = round((user.total_usd_spent or 0.0) + usd_equiv, 4)
+    else:
+        usd_equiv = round(float(amount), 4)
+
+    # CryptoPay +25% energy incentive (0% Apple fee -> higher bonus for user)
+    energy_to_add = product.energy_grant
+    if provider == "cryptopay" and energy_to_add > 0:
+        bonus_mult = 1.0 + (settings.crypto_bonus_pct / 100.0)
+        energy_to_add = int(round(energy_to_add * bonus_mult))
+    user.energy_balance = (user.energy_balance or 0) + energy_to_add
+
+    # VIP extension
+    if product.vip_days > 0:
+        now = datetime.now(timezone.utc)
+        base_dt = user.vip_until
+        if base_dt is not None:
+            if base_dt.tzinfo is None:
+                base_dt = base_dt.replace(tzinfo=timezone.utc)
+            if base_dt < now:
+                base_dt = now
+        else:
+            base_dt = now
+        user.vip_until = base_dt + timedelta(days=product.vip_days)
+
+    # Unlock VaultMedia if applicable
+    if vault_media_id is not None:
+        vm = (await db.execute(select(VaultMedia).where(VaultMedia.id == vault_media_id))).scalar_one_or_none()
+        if vm is not None:
+            vm.is_unlocked = True
+            vm.unlock_source = provider
+
+    # Intimacy XP progression & gift scene mutation
+    leveled_up = False
+    new_level = 1
+    if relationship is None and user.active_persona_id:
+        relationship = (
+            await db.execute(
+                select(Relationship).where(
+                    Relationship.user_id == user.id,
+                    Relationship.persona_id == user.active_persona_id,
+                )
+            )
+        ).scalar_one_or_none()
+
+    if relationship is not None:
+        old_level = relationship.intimacy_level
+        relationship.intimacy_xp = (relationship.intimacy_xp or 0) + product.intimacy_xp_grant
+        new_level = compute_level_for_xp(relationship.intimacy_xp)
+        relationship.intimacy_level = new_level
+        leveled_up = new_level > old_level
+
+        if product.kind == "gift" and product.gift_scene_prompt:
+            scene = dict(relationship.scene_state_json or {})
+            if product.code == "gift_lingerie":
+                scene["outfit"] = "sheer black lace lingerie set"
+            elif product.code == "gift_hotel":
+                scene["location"] = "luxury high-floor penthouse suite overlooking night city lights"
+            elif product.code == "gift_wine":
+                scene["mood"] = "tipsy warm romantic candlelight"
+            relationship.scene_state_json = scene
+
+    # Partner RevShare (35% lifetime attribution)
+    partner_id = user.referrer_user_id
+    partner_commission = 0.0
+    if partner_id and partner_id != user.id and usd_equiv > 0:
+        partner = (await db.execute(select(User).where(User.id == partner_id))).scalar_one_or_none()
+        if partner is not None:
+            partner_commission = round(usd_equiv * (settings.partner_revshare_pct / 100.0), 4)
+            partner.partner_balance_usd = round((partner.partner_balance_usd or 0.0) + partner_commission, 4)
+            partner.partner_total_earned_usd = round(
+                (partner.partner_total_earned_usd or 0.0) + partner_commission, 4
+            )
+
+    if existing is not None:
+        existing.status = "paid"
+        existing.partner_user_id = partner_id
+        existing.partner_commission_usd = partner_commission
+        existing.usd_equivalent = usd_equiv
+        tx = existing
+    else:
+        tx = Transaction(
+            user_id=user.id,
+            partner_user_id=partner_id,
+            partner_commission_usd=partner_commission,
+            provider=provider,
+            external_tx_id=external_tx_id,
+            product_code=product.code,
+            vault_media_id=vault_media_id,
+            amount=amount,
+            currency=currency,
+            usd_equivalent=usd_equiv,
+            status="paid",
+            payload_json=extra_payload or {},
+        )
+        db.add(tx)
+
+    await db.commit()
+    await db.refresh(tx)
+
+    return SettlementOutcome(
+        already_processed=False,
+        transaction=tx,
+        product=product,
+        energy_added=energy_to_add,
+        new_intimacy_level=new_level,
+        leveled_up=leveled_up,
+        unlocked_vault_id=vault_media_id,
+    )

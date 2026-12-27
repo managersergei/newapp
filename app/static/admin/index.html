@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VelvetPulse — Control Plane & Unit Economics</title>
+  <style>
+    :root {
+      --bg: #08060d;
+      --panel: #141020;
+      --border: rgba(255, 255, 255, 0.09);
+      --crimson: #e11d48;
+      --emerald: #10b981;
+      --text: #f8f5ff;
+      --muted: #9e95b5;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; background: var(--bg); color: var(--text); padding: 28px; }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+    .title { font-size: 22px; font-weight: 700; }
+    .auth-bar { display: flex; gap: 8px; }
+    input { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 9px 14px; border-radius: 10px; width: 260px; }
+    button { background: var(--crimson); color: #fff; border: none; padding: 9px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    button.sec { background: #261e3a; border: 1px solid var(--border); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
+    .kpi-val { font-size: 26px; font-weight: 700; }
+    .kpi-val.green { color: var(--emerald); }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 20px; }
+    .panel h3 { font-size: 16px; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .ops { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
+    #status-msg { font-size: 13px; color: #fda4af; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <div class="title">VelvetPulse Control Plane — Unit Economics & Cohorts</div>
+        <div id="status-msg"></div>
+      </div>
+      <div class="auth-bar">
+        <input id="admin-key" type="password" placeholder="X-Admin-Key" value="velvet_admin_secret_change_me" />
+        <button onclick="loadMetrics()">Refresh Metrics</button>
+      </div>
+    </div>
+
+    <div class="ops">
+      <button class="sec" onclick="runAction('/api/admin/trigger-reengagement')">Run Proactive Re-Engagement Sweep</button>
+      <button class="sec" onclick="runAction('/api/admin/generate-promos?lang=all&count=2')">Render EN + RU 9:16 Promo Pack</button>
+      <a href="/app" target="_blank" style="text-decoration:none"><button class="sec" type="button">Open Live Mini App (/app)</button></a>
+    </div>
+
+    <div id="dashboard-body"></div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+    function getKey() {
+      return document.getElementById("admin-key").value.trim();
+    }
+    function setMsg(m) {
+      document.getElementById("status-msg").textContent = m;
+    }
+    async function runAction(url) {
+      setMsg("Running task...");
+      try {
+        const r = await fetch(url, { method: "POST", headers: { "X-Admin-Key": getKey() } });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || "Failed");
+        setMsg("Success: " + JSON.stringify(d));
+        loadMetrics();
+      } catch (e) {
+        setMsg("Error: " + e.message);
+      }
+    }
+    async function loadMetrics() {
+      try {
+        const r = await fetch("/api/admin/metrics", { headers: { "X-Admin-Key": getKey() } });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.detail || "Unauthorized");
+        const k = d.kpis;
+        const u = d.unit_costs;
+        const s = d.safety;
+        const rails = Object.entries(d.revenue_by_provider || {})
+          .map(([p, v]) => `<tr><td>${esc(p)}</td><td>${Number(v.tx_count)}</td><td>$${Number(v.usd_net)}</td></tr>`)
+          .join("") || `<tr><td colspan="3">No transactions yet</td></tr>`;
+        const cohorts = (d.utm_cohorts || [])
+          .map((c) => `<tr><td>${esc(c.source_tag)}</td><td>${Number(c.users)}</td><td>${Number(c.stars_spent)} XTR</td><td>$${Number(c.fiat_crypto_usd)}</td></tr>`)
+          .join("");
+
+        document.getElementById("dashboard-body").innerHTML = `
+          <div class="grid">
+            <div class="kpi"><div class="kpi-label">Net Revenue (USD)</div><div class="kpi-val green">$${k.net_revenue_usd}</div></div>
+            <div class="kpi"><div class="kpi-label">Gross Profit (After AI & 35% Partners)</div><div class="kpi-val green">$${k.gross_profit_after_ai_and_partners_usd}</div></div>
+            <div class="kpi"><div class="kpi-label">Total Users / Paying</div><div class="kpi-val">${k.total_users} / ${k.paying_users} (${k.conversion_to_pay_pct}%)</div></div>
+            <div class="kpi"><div class="kpi-label">ARPU / ARPPU</div><div class="kpi-val">$${k.arpu_usd} / $${k.arppu_usd}</div></div>
+            <div class="kpi"><div class="kpi-label">AI & GPU Burn</div><div class="kpi-val">$${(u.est_llm_cost_usd + u.est_gpu_image_cost_usd).toFixed(3)}</div></div>
+            <div class="kpi"><div class="kpi-label">21+ Guardrail Blocks / Bans</div><div class="kpi-val">${s.blocked_incidents} / ${s.banned_users}</div></div>
+          </div>
+          <div class="panel">
+            <h3>Revenue Split by Payment Rail (Zero-Chargeback Multi-Cashier)</h3>
+            <table><thead><tr><th>Provider</th><th>Paid TX</th><th>Net USD</th></tr></thead><tbody>${rails}</tbody></table>
+          </div>
+          <div class="panel">
+            <h3>Story Deep-Link & UTM Cohort Attribution</h3>
+            <table><thead><tr><th>Source / Story Hook</th><th>Users</th><th>Stars Spent</th><th>Crypto & SBP (USD)</th></tr></thead><tbody>${cohorts}</tbody></table>
+          </div>
+        `;
+      } catch (e) {
+        setMsg("Auth Error: " + e.message);
+      }
+    }
+    loadMetrics();
+  </script>
+</body>
+</html>
