@@ -208,5 +208,11 @@ Living plan. Updated as work lands. Source of truth for what's done, what's next
 
 ## 5. Running log of landed work
 
-_(Пополняется по мере коммитов)_
 - [x] Integration into repo root, 9/9 baseline green, commit `feat: integrate VelvetPulse AI companion product into repo`
+- [x] P0 audit closure (IDOR, tripwire gate, workers, memory dedup, parity, touch_activity, gift photo, auto photo on /chat), 9/9 green
+- [x] v2 F1 Plot-Choice Chips + Read Her Mind + Dynamic Mood, 9/9 green
+- [x] v2 F2 Video Notes + F3 Memory Journal + F4 Incoming Voice STT + F5 Daily Streak + F6 Pose Director + F7 Tripwire/Anchor pricing, 9/9 green
+- [x] traffic_infra/ built end-to-end: prelander, creative_engine, publishers/{tg_showcase, reddit_poster, x_poster}, partner_kit/pack_builder, optimizer/funnel_analyzer — 9/9 green
+- [x] E2E suite extended 9 → 20, covers all v2 features + IDOR fuzz + prelander/showcase/reddit/x/funnel/partner ZIP, 20/20 green
+- [x] `data/traffic_pack_week1/` generated: 6 prelanders · 24 scene-channel buckets · 6 video_notes · showcase queue (28) · reddit plan (84) · x plan (42) · partner_1 sample ZIP · 12MB total
+- [x] `LAUNCH_CHECKLIST.md` — 4 keys + 2 commands, plus the week-1 traffic-pack dispatch instructions
