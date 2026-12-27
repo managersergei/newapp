@@ -216,3 +216,6 @@ Living plan. Updated as work lands. Source of truth for what's done, what's next
 - [x] E2E suite extended 9 → 20, covers all v2 features + IDOR fuzz + prelander/showcase/reddit/x/funnel/partner ZIP, 20/20 green
 - [x] `data/traffic_pack_week1/` generated: 6 prelanders · 24 scene-channel buckets · 6 video_notes · showcase queue (28) · reddit plan (84) · x plan (42) · partner_1 sample ZIP · 12MB total
 - [x] `LAUNCH_CHECKLIST.md` — 4 keys + 2 commands, plus the week-1 traffic-pack dispatch instructions
+- [x] Post-dev §4.2 — `traffic_infra/accounts_farm/` built: ProxyPool + CreativeRotationTracker + warmup_schedules.json + posting_slots.json + antidetect_profiles.md + README (10 commandments)
+- [x] Post-dev §4.3 — expanded sources research: `docs/COMPETITOR_RADAR_LOG.md` (13-feature benchmark vs Candy/Kindroid/Nomi/Janitor/Secret Stars + pricing tiers + hook archetypes) + `traffic_infra/publishers/EXPANDED_SOURCES.md` (15-channel playbook, Tier A→D, kill criteria)
+- [x] Post-dev §4.1 + §4.4 — multi-role validation: `docs/VALIDATION_REPORT.md` with 8-role adversarial pass (QA, Security, ToS, Safety Red-Team, Growth, UX, Competitor, Copywriter). Verdict: SHIP READY — 0 blockers, 10 follow-ups backlogged.

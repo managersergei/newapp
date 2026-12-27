@@ -1,0 +1,62 @@
+{
+  "telegram": {
+    "days": 7,
+    "daily": {
+      "d1-d2": ["join 10-15 public channels aligned with your account persona", "scroll feed 10 min twice/day", "no posting"],
+      "d3-d4": ["react/forward 2-3 messages in those channels", "DM 1 utility bot per day (weather/news)", "set bio + avatar + 1 public story"],
+      "d5-d7": ["set channel link in bio", "post first owned Story (SFW aesthetic)", "forward 1 promo post to a saved group as 'personal recommendation'"]
+    },
+    "anti_ban": ["unique proxy + unique device fingerprint per account", "do NOT reuse SMS numbers across accounts", "never log in from the operator machine directly"]
+  },
+  "instagram": {
+    "days": 7,
+    "daily": {
+      "d1-d2": ["browse feed 15 min, like 8-12 posts in niche", "follow 20-30 topical accounts (max 50/day)", "no posting"],
+      "d3-d4": ["one Story per day (aesthetic SFW)", "follow 20-30 more accounts, start replying to niche comments", "bio: 1 line + Linktree link (not direct t.me)"],
+      "d5-d7": ["first Reel: 6-15 sec vertical, native camera look", "second Reel on d7 with the Beacons/Linktree in bio updated to the prelander"]
+    },
+    "anti_ban": ["mobile 4G residential IP only", "iOS useragent + iPhone screen resolution in antidetect", "device locale matches account region"]
+  },
+  "tiktok": {
+    "days": 10,
+    "daily": {
+      "d1-d3": ["watch 20-30 niche videos/day, like half, comment on 2", "no posting", "follow 30-40 target accounts"],
+      "d4-d6": ["first 3 Reels: short SFW clips (not NSFW), 100-500 views expected", "bio stays empty link-wise until d7"],
+      "d7-d10": ["bio link updated to Linktree pointing at prelander", "post pace: 1-2 vertical clips/day, native camera look"]
+    },
+    "anti_ban": ["unique residential IP per account", "iOS camera metadata on uploads", "ban-safe copy: hints only, no nudity, no 't.me/' anywhere"]
+  },
+  "threads": {
+    "days": 5,
+    "daily": {
+      "d1": ["follow 10 niche creators, like 10 posts", "set bio + avatar + 1 image post (SFW aesthetic)"],
+      "d2-d3": ["1 text post/day referencing a niche take", "reply thoughtfully to 3 posts/day"],
+      "d4-d5": ["pin bio link (Beacons → prelander)", "soft-promote: 1 post/day hinting at the companion vibe, link stays in bio"]
+    }
+  },
+  "reddit": {
+    "days": 14,
+    "daily": {
+      "d1-d7": ["karma farm on SFW subs (r/askreddit, r/mildlyinteresting, r/offmychest) — 1 good comment/day", "no self-promo, aim for ~200 karma"],
+      "d8-d14": ["subscribe to AI/companion/NSFW subs, read rules carefully, comment thoughtfully 2x/day", "first post only after ≥500 karma total"]
+    },
+    "anti_ban": ["NSFW opt-in in account settings", "never post t.me directly — always prelander URL", "respect each sub's 24h self-promo cadence"]
+  },
+  "x": {
+    "days": 7,
+    "daily": {
+      "d1-d2": ["follow 50-80 accounts in niche", "like 20 posts, retweet 2"],
+      "d3-d5": ["1 text post + 1 image post per day, aesthetic/SFW", "reply to 3 big accounts in niche"],
+      "d6-d7": ["first vertical 9:16 MP4 reel", "add prelander link in bio (not in post body yet)"]
+    },
+    "anti_ban": ["residual-IP proxy, 1:1 to the account", "do not post more than 5x/day during warmup", "do not use 't.me/' on main posts until d8"]
+  },
+  "avito": {
+    "days": 3,
+    "daily": {
+      "d1-d2": ["verify profile with real SIM number", "fill in profile fully, 1 avatar, no listings yet"],
+      "d3": ["first listing in 'Знакомства/услуги 18+' category with a Telegram contact (avoid t.me direct link — use @username) + prelander as secondary", "respond to any messages within 2h"]
+    },
+    "anti_ban": ["clean IP per account", "unique photos per account", "different device fingerprints"]
+  }
+}
