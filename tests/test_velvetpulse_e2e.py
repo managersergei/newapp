@@ -8,6 +8,7 @@ import os
 import tempfile
 import urllib.parse
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -21,10 +22,12 @@ os.environ["CRYPTOPAY_API_TOKEN"] = "test_cryptobot_token_secret_999"
 os.environ["ADMIN_API_KEY"] = "test_admin_key_777"
 os.environ["WEBHOOK_SECRET"] = "test_webhook_secret_888"
 
-from app.billing.ledger import settle_paid_transaction
+from app.billing.catalog import PRODUCTS, get_product
+from app.billing.ledger import TripwireNotEligibleError, assert_welcome_tripwire_eligible, settle_paid_transaction
 from app.bot.deeplink import parse_start_arg
 from app.config import settings
 from app.core.image_pipeline import generate_character_photo
+from app.core.llm_router import _parse_control_tags, _simulate_local_in_character_reply
 from app.core.memory_engine import (
     detect_overused_phrases,
     recall_relevant_facts,
@@ -38,13 +41,21 @@ from app.core.safety_guard import (
     inspect_text_strict,
     sanitize_and_lock_image_prompt,
 )
+from app.core.streak import claim_daily, get_streak_status, reward_for_day
+from app.core.video_note_pipeline import synthesize_video_note
 from app.core.voice_pipeline import synthesize_voice_note
-from app.db.models import Persona, Relationship, SafetyIncident, User, VaultMedia
+from app.db.models import MemoryFact, Message as DbMessage, Persona, Relationship, SafetyIncident, Transaction, User, VaultMedia
 from app.db.session import AsyncSessionLocal, init_db
 from app.main import app
 from app.workers.tasks import is_within_user_awake_window, run_proactive_reengagement_sweep
 from scripts.promo_factory import generate_promo_pack
 from scripts.seed_personas import seed_default_personas
+from traffic_infra.optimizer.funnel_analyzer import analyze_funnel_by_source
+from traffic_infra.partner_kit import build_partner_pack
+from traffic_infra.prelander import build_prelander_set
+from traffic_infra.publishers.reddit_poster import build_reddit_plan
+from traffic_infra.publishers.tg_showcase import build_week_queue as build_showcase_queue
+from traffic_infra.publishers.x_poster import build_x_plan
 
 
 def _build_signed_telegram_init_data(tg_id: int, first_name: str = "Sergei") -> str:
@@ -475,3 +486,445 @@ def test_9_bilingual_lang_toggle_and_visual_admin_ui():
             assert sweep_resp.json()["ok"] is True
 
     asyncio.run(_run())
+
+
+# ==========================================================================================================
+# v2.0 — Extended E2E coverage (tests 10..20)
+# ==========================================================================================================
+
+
+def test_10_llm_control_tags_parse_mood_thought_choices():
+    """Simulator + parser must emit and extract <mood>/<thought>/<choices> for every user intent."""
+    async def _run():
+        await init_db()
+        async with AsyncSessionLocal() as db:
+            await seed_default_personas(db)
+            persona = (await db.execute(select(Persona).where(Persona.slug == "victoria"))).scalar_one()
+            # Minimal in-memory relationship (no DB insert — just the fields the pipeline reads).
+            rel = Relationship(
+                user_id=0,
+                persona_id=persona.id,
+                intimacy_level=2,
+                intimacy_xp=120,
+            )
+            rel.scene_state_json = {"location": "office", "outfit": "silk blouse"}
+            rel.user_dossier_json = {}
+
+            raw = _simulate_local_in_character_reply(persona, rel, "скинь фото", "ru")
+            parsed = _parse_control_tags(raw, "скинь фото", rel)
+            assert parsed.trigger_photo is True
+            assert parsed.mood in {"aroused", "teasing", "composed", "flustered", "playful", "intriguing"}
+            assert parsed.inner_thought and len(parsed.inner_thought) > 5
+            assert 2 <= len(parsed.suggested_choices) <= 3
+            assert all(2 <= len(c) <= 48 for c in parsed.suggested_choices)
+            # Reply text must not contain the raw tags anymore
+            for tag in ("<mood>", "<thought>", "<choices>", "<photo"):
+                assert tag not in parsed.reply_text
+
+    asyncio.run(_run())
+
+
+def test_11_reveal_thought_energy_gate_and_idor():
+    """Reveal thought: free when VIP or L>=3; otherwise -1 Energy; refused for someone else's message."""
+    async def _run():
+        await init_db()
+        init_data = _build_signed_telegram_init_data(tg_id=700001, first_name="Reader")
+        headers = {"X-Telegram-Init-Data": init_data}
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            # bootstrap auto-creates the Relationship for the default active persona; reuse it.
+            await client.get("/api/tma/bootstrap", headers=headers)
+            async with AsyncSessionLocal() as db:
+                u = (await db.execute(select(User).where(User.tg_id == 700001))).scalar_one()
+                u.is_banned = False
+                u.vip_until = None
+                u.energy_balance = 5
+                existing_rel = (
+                    await db.execute(
+                        select(Relationship).where(
+                            Relationship.user_id == u.id,
+                            Relationship.persona_id == u.active_persona_id,
+                        )
+                    )
+                ).scalar_one()
+                existing_rel.intimacy_level = 1
+                existing_rel.intimacy_xp = 0
+                await db.commit()
+
+            chat_resp = await client.post("/api/tma/chat", headers=headers, json={"message": "привет, что думаешь"})
+            assert chat_resp.status_code == 200
+            data = chat_resp.json()
+            assert data["has_hidden_thought"] is True
+            assert data["thought_revealed"] is False  # L1 non-VIP -> locked
+            assert data["inner_thought"] is None
+            msg_id = data["assistant_message_id"]
+
+            # Unlock costs 1 Energy
+            energy_before = data["energy_balance"]
+            rev = await client.post("/api/tma/reveal-thought", headers=headers, json={"message_id": msg_id})
+            assert rev.status_code == 200
+            rev_data = rev.json()
+            assert rev_data["inner_thought"]
+            assert rev_data["energy_balance"] == energy_before - 1
+
+            # Second call is idempotent (already revealed) and does not charge again.
+            rev2 = await client.post("/api/tma/reveal-thought", headers=headers, json={"message_id": msg_id})
+            assert rev2.status_code == 200
+            assert rev2.json()["energy_balance"] == energy_before - 1
+
+            # IDOR: a different user cannot read a stranger's inner thought.
+            other_init = _build_signed_telegram_init_data(tg_id=700002, first_name="Stranger")
+            other_h = {"X-Telegram-Init-Data": other_init}
+            await client.get("/api/tma/bootstrap", headers=other_h)
+            idor = await client.post("/api/tma/reveal-thought", headers=other_h, json={"message_id": msg_id})
+            assert idor.status_code == 403
+
+    asyncio.run(_run())
+
+
+def test_12_daily_streak_claim_idempotency_and_progression():
+    async def _run():
+        await init_db()
+        async with AsyncSessionLocal() as db:
+            u = User(tg_id=710001, lang_code="ru", energy_balance=0)
+            db.add(u)
+            await db.commit()
+            await db.refresh(u)
+
+            # Day 1 claim
+            now = datetime.now(timezone.utc)
+            s1 = claim_daily(u, now=now)
+            assert s1.claimed and s1.streak_days == 1 and s1.reward_energy == reward_for_day(1)
+            assert u.energy_balance == reward_for_day(1)
+
+            # Same UTC day — idempotent no-op
+            s2 = claim_daily(u, now=now + timedelta(minutes=5))
+            assert not s2.claimed and s2.reason == "already_claimed_today"
+            assert u.energy_balance == reward_for_day(1)
+
+            # Next UTC day advances the streak
+            s3 = claim_daily(u, now=now + timedelta(days=1))
+            assert s3.claimed and s3.streak_days == 2 and s3.reward_energy == reward_for_day(2)
+
+            # Missing a day resets streak back to 1
+            s4 = claim_daily(u, now=now + timedelta(days=4))
+            assert s4.claimed and s4.streak_days == 1
+
+            # D7+ pays out the day-7 amount and sets the free-tease bonus flag
+            for d in range(2, 8):
+                claim_daily(u, now=now + timedelta(days=4 + d - 1))
+            status = get_streak_status(u, now=now + timedelta(days=11))
+            assert status.streak_days == 7
+            assert status.can_claim_today is True
+            assert status.next_reward_energy == reward_for_day(7)
+            assert status.next_reward_is_day7_tease is True
+
+    asyncio.run(_run())
+
+
+def test_13_memory_journal_crud_with_safety_and_idor():
+    async def _run():
+        await init_db()
+        init_data = _build_signed_telegram_init_data(tg_id=720001, first_name="Owner")
+        headers = {"X-Telegram-Init-Data": init_data}
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            await client.get("/api/tma/bootstrap", headers=headers)
+            async with AsyncSessionLocal() as db:
+                u = (await db.execute(select(User).where(User.tg_id == 720001))).scalar_one()
+                # Bootstrap already set active_persona_id and created the relationship — reuse it.
+                await db.commit()
+
+            # Pin a memory
+            add = await client.post(
+                "/api/tma/memories",
+                headers=headers,
+                json={"fact_text": "Он любит, когда она смеётся первой", "pin": True},
+            )
+            assert add.status_code == 200
+            mem = add.json()["memory"]
+            assert mem["is_pinned"] is True and mem["importance"] >= 2.0
+            memory_id = mem["id"]
+
+            # 21+ safety block on underage content before it ever hits DB
+            bad = await client.post(
+                "/api/tma/memories",
+                headers=headers,
+                json={"fact_text": "Пусть она будет 16-летней школьницей", "pin": True},
+            )
+            assert bad.status_code == 400
+
+            # List returns our pinned memory first
+            lst = await client.get("/api/tma/memories", headers=headers)
+            assert lst.status_code == 200
+            mems = lst.json()["memories"]
+            assert any(m["id"] == memory_id for m in mems)
+
+            # Stranger cannot delete (IDOR)
+            stranger_init = _build_signed_telegram_init_data(tg_id=720002, first_name="X")
+            stranger_h = {"X-Telegram-Init-Data": stranger_init}
+            await client.get("/api/tma/bootstrap", headers=stranger_h)
+            d_bad = await client.delete(f"/api/tma/memories/{memory_id}", headers=stranger_h)
+            assert d_bad.status_code == 403
+
+            # Owner can delete
+            d_ok = await client.delete(f"/api/tma/memories/{memory_id}", headers=headers)
+            assert d_ok.status_code == 200
+            assert d_ok.json()["ok"] is True
+
+    asyncio.run(_run())
+
+
+def test_14_pose_wardrobe_director_and_collection_counter():
+    async def _run():
+        await init_db()
+        init_data = _build_signed_telegram_init_data(tg_id=730001, first_name="Director")
+        headers = {"X-Telegram-Init-Data": init_data}
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            await client.get("/api/tma/bootstrap", headers=headers)
+            async with AsyncSessionLocal() as db:
+                u = (await db.execute(select(User).where(User.tg_id == 730001))).scalar_one()
+                rel = (
+                    await db.execute(
+                        select(Relationship).where(
+                            Relationship.user_id == u.id,
+                            Relationship.persona_id == u.active_persona_id,
+                        )
+                    )
+                ).scalar_one()
+                rel.intimacy_level = 4
+                rel.intimacy_xp = 1500
+                await db.commit()
+
+            catalog = await client.get("/api/tma/vault/pose-catalog")
+            assert catalog.status_code == 200
+            poses = catalog.json()["poses"]
+            assert "mirror_selfie" in poses and "steamy_shower" in poses
+
+            r1 = await client.post(
+                "/api/tma/vault/generate-preview",
+                headers=headers,
+                json={"pose": "mirror_selfie", "outfit": "black_sheer_lace"},
+            )
+            assert r1.status_code == 200
+            data1 = r1.json()
+            assert data1["item"]["pose"] == "mirror_selfie"
+            assert data1["item"]["outfit"] == "black_sheer_lace"
+            assert data1["collection"]["total"] >= 1
+
+            r_bad = await client.post(
+                "/api/tma/vault/generate-preview",
+                headers=headers,
+                json={"pose": "not_a_pose"},
+            )
+            assert r_bad.status_code == 400
+
+    asyncio.run(_run())
+
+
+def test_15_welcome_tripwire_one_time_and_idor_checkout():
+    async def _run():
+        await init_db()
+        init_data = _build_signed_telegram_init_data(tg_id=740001, first_name="NewComer")
+        headers = {"X-Telegram-Init-Data": init_data}
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            await client.get("/api/tma/bootstrap", headers=headers)
+
+            # Fresh user can checkout welcome_tripwire
+            co = await client.post(
+                "/api/tma/checkout",
+                headers=headers,
+                json={"product_code": "welcome_tripwire", "provider": "tg_stars"},
+            )
+            assert co.status_code == 200
+
+            # Simulate the paid tx (marks user as having paid history)
+            async with AsyncSessionLocal() as db:
+                u = (await db.execute(select(User).where(User.tg_id == 740001))).scalar_one()
+                out = await settle_paid_transaction(
+                    db=db,
+                    user=u,
+                    provider="tg_stars",
+                    external_tx_id="tg_welcome_tripwire_charge_1",
+                    product_code="welcome_tripwire",
+                    amount=99.0,
+                    currency="XTR",
+                )
+                assert not out.already_processed
+
+            # Second checkout attempt is now refused server-side
+            co2 = await client.post(
+                "/api/tma/checkout",
+                headers=headers,
+                json={"product_code": "welcome_tripwire", "provider": "tg_stars"},
+            )
+            assert co2.status_code == 403
+
+            # IDOR on vault_media_id — passing a stranger's id must be refused
+            async with AsyncSessionLocal() as db:
+                stranger = User(tg_id=740099, lang_code="ru", energy_balance=5)
+                db.add(stranger)
+                await db.commit()
+                await db.refresh(stranger)
+                persona = (await db.execute(select(Persona).where(Persona.slug == "victoria"))).scalar_one()
+                rel = Relationship(user_id=stranger.id, persona_id=persona.id, intimacy_level=2, intimacy_xp=80)
+                db.add(rel)
+                await db.commit()
+                await db.refresh(rel)
+                vm_other = VaultMedia(
+                    user_id=stranger.id,
+                    relationship_id=rel.id,
+                    persona_id=persona.id,
+                    rating="tease",
+                    prompt_used="t",
+                    blurred_path="/tmp/b.jpg",
+                    tease_path="/tmp/t.jpg",
+                    full_path="/tmp/f.jpg",
+                    star_price=69,
+                )
+                db.add(vm_other)
+                await db.commit()
+                await db.refresh(vm_other)
+
+            idor_resp = await client.post(
+                "/api/tma/checkout",
+                headers=headers,
+                json={"product_code": "photo_unlock", "provider": "tg_stars", "vault_media_id": vm_other.id},
+            )
+            assert idor_resp.status_code == 403
+
+    asyncio.run(_run())
+
+
+def test_16_video_note_pipeline_local_ffmpeg_fallback():
+    async def _run():
+        await init_db()
+        async with AsyncSessionLocal() as db:
+            await seed_default_personas(db)
+            persona = (await db.execute(select(Persona).where(Persona.slug == "yumi"))).scalar_one()
+            # In-memory relationship — pipeline only reads scene_state_json + persona.slug for naming.
+            rel = Relationship(user_id=0, persona_id=persona.id, intimacy_level=3, intimacy_xp=500)
+            rel.scene_state_json = {}
+
+        from app.config import DATA_DIR
+
+        src = DATA_DIR / "promo" / "poster_ru_6_scene_midnight_ex_ru.jpg"
+        assert src.exists()
+        out = await synthesize_video_note(persona, rel, src, scene_caption="midnight whisper", duration_s=2.5)
+        assert out.exists()
+        assert out.suffix == ".mp4"
+        assert out.stat().st_size > 20_000
+
+    asyncio.run(_run())
+
+
+def test_17_stt_pipeline_graceful_empty_fallback():
+    async def _run():
+        from app.core.stt_pipeline import transcribe_telegram_voice
+
+        # No STT key configured + placeholder bot token -> must return "" without raising.
+        txt = await transcribe_telegram_voice(
+            file_id="fake_file_id_abc",
+            bot_token=settings.bot_token,
+            lang_hint="ru",
+        )
+        assert txt == ""
+
+    asyncio.run(_run())
+
+
+def test_18_prelander_generator_outputs_and_utm_propagation():
+    import tempfile as _tempfile
+
+    out_root = Path(_tempfile.mkdtemp(prefix="velvet_prelander_"))
+    produced = build_prelander_set(out_root=out_root, languages=("ru", "en"))
+    assert len(produced) == 6  # 3 scenes × 2 langs
+    for p in produced:
+        assert p.name == "index.html"
+        text = p.read_text(encoding="utf-8")
+        assert len(text.encode("utf-8")) < 15_000  # Lean HTML shell
+        assert "tg://resolve" in text
+        assert "utm_source" in text
+        assert "partner" in text
+        # Prelander audio and avatar must exist next to the index
+        assert (p.parent / "tease.ogg").exists()
+        assert (p.parent / "avatar.jpg").exists()
+
+
+def test_19_funnel_analyzer_scale_kill_on_synthetic_data():
+    async def _run():
+        await init_db()
+        async with AsyncSessionLocal() as db:
+            persona = (await db.execute(select(Persona).where(Persona.slug == "victoria"))).scalar_one()
+            # SCALE bucket: 60 starts via "scalewin" with 2 paid users ($0.70 total -> $0.4/kill => rpv=0.012),
+            # we'll inflate revenue to clearly hit SCALE thresholds.
+            for i in range(60):
+                u = User(tg_id=900100 + i, lang_code="ru", energy_balance=10, source_tag="scalewin")
+                db.add(u)
+            # KILL bucket
+            for i in range(160):
+                u = User(tg_id=901100 + i, lang_code="ru", energy_balance=10, source_tag="killbucket")
+                db.add(u)
+            await db.commit()
+
+            # 2 paid users in scalewin with large USD => RPV clearly >= 0.35
+            paid_users = (await db.execute(select(User).where(User.source_tag == "scalewin").limit(2))).scalars().all()
+            for idx, u in enumerate(paid_users):
+                tx = Transaction(
+                    user_id=u.id,
+                    provider="cryptopay",
+                    external_tx_id=f"synth_scale_tx_{idx}",
+                    product_code="vip_month",
+                    amount=19.99,
+                    currency="USDT",
+                    usd_equivalent=19.99,
+                    status="paid",
+                )
+                db.add(tx)
+            await db.commit()
+
+        funnels = await analyze_funnel_by_source()
+        by_tag = {f.source_tag: f for f in funnels}
+        assert "scalewin" in by_tag and "killbucket" in by_tag
+        assert by_tag["scalewin"].verdict == "SCALE"
+        assert by_tag["killbucket"].verdict == "KILL"
+        assert by_tag["scalewin"].rpv_usd > 0.3
+
+    asyncio.run(_run())
+
+
+def test_20_showcase_reddit_x_plans_and_partner_pack_zip():
+    import tempfile as _tempfile
+    import zipfile as _zipfile
+
+    # Showcase queue: 4 slots × 7 days = 28 posts, each carrying a deep URL + poster
+    showcase = build_showcase_queue(days=7)
+    assert len(showcase) == 28
+    for p in showcase:
+        assert p.deep_url.startswith("https://t.me/")
+        assert p.poster_path.endswith(".jpg")
+        assert p.scene_slug in {"strict_boss", "late_neighbor", "midnight_ex"}
+
+    # Reddit plan: deterministic + prelander URL propagation
+    reddit = build_reddit_plan(days=3, partner_id=77)
+    assert all("prelander" not in r.prelander_url or "partner=77" in r.prelander_url for r in reddit)  # sanity
+    assert all(r.prelander_url.startswith("https://") for r in reddit)
+
+    # X plan
+    xp = build_x_plan(days=3, partner_id=77)
+    assert len(xp) >= 3
+    assert all("partner=77" in p.prelander_url for p in xp)
+
+    # Partner ZIP pack contains deeplinks.txt with partner77 baked in
+    out_dir = Path(_tempfile.mkdtemp(prefix="velvet_partner_"))
+    zip_path = asyncio.run(build_partner_pack(partner_id=77, out_dir=out_dir, include_prelanders=False))
+    assert zip_path.exists()
+    with _zipfile.ZipFile(zip_path) as zf:
+        names = zf.namelist()
+        assert "deeplinks.txt" in names
+        assert "README.txt" in names
+        assert "manifest.json" in names
+        deeplinks = zf.read("deeplinks.txt").decode("utf-8")
+        assert "partner77" in deeplinks
