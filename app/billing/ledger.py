@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
@@ -11,6 +12,25 @@ from app.billing.catalog import ProductSpec, get_product
 from app.config import settings
 from app.core.intimacy import compute_level_for_xp
 from app.db.models import Relationship, Transaction, User, VaultMedia
+
+logger = logging.getLogger(__name__)
+
+
+class TripwireNotEligibleError(ValueError):
+    """Raised when a user tries to redeem the one-time welcome tripwire after their first paid transaction."""
+
+
+def assert_welcome_tripwire_eligible(user: User, product_code: str) -> None:
+    """One-shot gate: the 99 Stars Welcome Tripwire is only redeemable when the user has zero paid history.
+
+    Called from both /checkout (refuses invoice creation) and settle_paid_transaction (defense in depth).
+    """
+    if product_code != "welcome_tripwire":
+        return
+    if (user.total_stars_spent or 0) > 0 or (user.total_usd_spent or 0.0) > 0.0:
+        raise TripwireNotEligibleError(
+            "welcome_tripwire is a one-time new-user offer and this user already has paid history"
+        )
 
 
 @dataclass
@@ -47,6 +67,11 @@ async def settle_paid_transaction(
     product = get_product(product_code)
     if product is None:
         raise ValueError(f"Unknown product_code: {product_code}")
+
+    # Server-side defense-in-depth: one-shot welcome tripwire cannot be re-redeemed after first paid tx.
+    # Re-processing an already-paid tx is still fine (idempotent short-circuit below handles webhook retries).
+    if existing is None or existing.status != "paid":
+        assert_welcome_tripwire_eligible(user, product.code)
 
     if existing is not None and existing.status == "paid":
         lvl = relationship.intimacy_level if relationship else 1
@@ -96,12 +121,27 @@ async def settle_paid_transaction(
             base_dt = now
         user.vip_until = base_dt + timedelta(days=product.vip_days)
 
-    # Unlock VaultMedia if applicable
+    # Unlock VaultMedia if applicable — strict IDOR guard: only the owning user may unlock.
+    unlocked_vault_id_resolved: Optional[int] = None
     if vault_media_id is not None:
-        vm = (await db.execute(select(VaultMedia).where(VaultMedia.id == vault_media_id))).scalar_one_or_none()
+        vm = (
+            await db.execute(
+                select(VaultMedia).where(
+                    VaultMedia.id == vault_media_id,
+                    VaultMedia.user_id == user.id,
+                )
+            )
+        ).scalar_one_or_none()
         if vm is not None:
             vm.is_unlocked = True
             vm.unlock_source = provider
+            unlocked_vault_id_resolved = vm.id
+        else:
+            logger.warning(
+                "settle_paid_transaction: vault_media_id=%s does not belong to user_id=%s; unlock skipped",
+                vault_media_id,
+                user.id,
+            )
 
     # Intimacy XP progression & gift scene mutation
     leveled_up = False
@@ -178,5 +218,5 @@ async def settle_paid_transaction(
         energy_added=energy_to_add,
         new_intimacy_level=new_level,
         leveled_up=leveled_up,
-        unlocked_vault_id=vault_media_id,
+        unlocked_vault_id=unlocked_vault_id_resolved,
     )

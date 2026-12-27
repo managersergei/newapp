@@ -355,7 +355,11 @@ def test_6_proactive_reengagement_and_promo_factory_mp4():
             rel = (await db.execute(select(Relationship).where(Relationship.user_id == u.id))).scalars().first()
             now_utc = datetime.now(timezone.utc)
             u.timezone_offset = 15 - now_utc.hour
-            rel.last_message_at = now_utc - timedelta(hours=8)
+            # Idle is now measured from last_user_msg_at (user's actual last touch), with last_message_at as a
+            # back-compat fallback. Set both to the same 8h-ago anchor so the proactive worker fires stage 0.
+            idle_anchor = now_utc - timedelta(hours=8)
+            rel.last_user_msg_at = idle_anchor
+            rel.last_message_at = idle_anchor
             rel.proactive_pings_sent = 0
             await db.commit()
 

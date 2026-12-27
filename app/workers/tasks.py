@@ -86,13 +86,17 @@ async def run_proactive_reengagement_sweep(
                 continue
             if user.active_persona_id != persona.id:
                 continue
-            if not is_within_user_awake_window(now, user.timezone_offset or 3):
+            # UTC+0 safety: `or 3` would incorrectly override a valid 0-hour timezone. Use explicit None check.
+            tz_offset = 3 if user.timezone_offset is None else user.timezone_offset
+            if not is_within_user_awake_window(now, tz_offset):
                 continue
 
-            last_dt = rel.last_message_at
-            if last_dt.tzinfo is None:
-                last_dt = last_dt.replace(tzinfo=timezone.utc)
-            idle_hours = (now - last_dt).total_seconds() / 3600.0
+            # Idle is measured from the user's last message (per TZ §3.1), not from the bot's last ping,
+            # otherwise each outbound ping resets the cadence and the user feels spammed.
+            last_user_dt = rel.last_user_msg_at or rel.last_message_at
+            if last_user_dt.tzinfo is None:
+                last_user_dt = last_user_dt.replace(tzinfo=timezone.utc)
+            idle_hours = (now - last_user_dt).total_seconds() / 3600.0
 
             stage_needed = None
             if rel.proactive_pings_sent == 0 and idle_hours >= 6.0:
@@ -106,6 +110,26 @@ async def run_proactive_reengagement_sweep(
                 continue
 
             text = compose_contextual_proactive_message(persona, rel, user, stage_needed)
+            # On the 72h ping we clip a real -40% win-back keyboard onto the message.
+            reply_markup = None
+            if stage_needed == 2:
+                is_ru = user.lang_code.startswith("ru")
+                reply_markup = {
+                    "inline_keyboard": [
+                        [
+                            {
+                                "text": ("🔥 Забрать -40% на VIP" if is_ru else "🔥 Claim -40% on VIP"),
+                                "callback_data": "winback_40_vip",
+                            }
+                        ],
+                        [
+                            {
+                                "text": ("💥 -40% на энергию" if is_ru else "💥 -40% on Energy pack"),
+                                "callback_data": "winback_40_energy",
+                            }
+                        ],
+                    ]
+                }
 
             if not dry_run and settings.has_real_bot_token:
                 client = tg_client if isinstance(tg_client, NativeTelegramClient) else NativeTelegramClient()
@@ -114,7 +138,7 @@ async def run_proactive_reengagement_sweep(
                         ogg = await synthesize_voice_note(persona, text)
                         await client.send_voice_file(chat_id=user.tg_id, ogg_path=ogg, caption=text)
                     else:
-                        await client.send_message(chat_id=user.tg_id, text=text)
+                        await client.send_message(chat_id=user.tg_id, text=text, reply_markup=reply_markup)
                 except Exception as exc:
                     logger.warning("Proactive send failed for tg_id=%s: %s", user.tg_id, exc)
                     rel.proactive_pings_sent = 3

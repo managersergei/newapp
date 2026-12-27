@@ -64,11 +64,32 @@ async def store_episodic_fact(
     category: str = "episodic",
     importance: float = 1.0,
 ) -> MemoryFact:
-    emb = compute_local_semantic_embedding(fact_text)
+    """Insert (or re-use) an episodic fact. Dedupes exact text matches within the same relationship.
+
+    If the same fact already exists and the incoming importance is higher (e.g. user Pin raises it to 2.0),
+    the stored row is upgraded in place rather than duplicated.
+    """
+    clean = fact_text.strip()
+    existing = (
+        await db.execute(
+            select(MemoryFact).where(
+                MemoryFact.relationship_id == relationship_id,
+                MemoryFact.fact_text == clean,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        if importance > existing.importance:
+            existing.importance = importance
+            await db.commit()
+            await db.refresh(existing)
+        return existing
+
+    emb = compute_local_semantic_embedding(clean)
     fact = MemoryFact(
         relationship_id=relationship_id,
         category=category,
-        fact_text=fact_text.strip(),
+        fact_text=clean,
         importance=importance,
         embedding_json=emb,
     )

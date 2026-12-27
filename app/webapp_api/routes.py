@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hmac
 import hashlib
+import logging
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -14,8 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.billing.catalog import GIFTS, PRODUCTS, get_product
 from app.billing.cryptopay import create_cryptopay_invoice
+from app.billing.ledger import TripwireNotEligibleError, assert_welcome_tripwire_eligible
 from app.billing.sbp_gateway import create_sbp_payment_link
-from app.billing.stars import create_stars_webapp_invoice_link
+from app.billing.stars import create_stars_webapp_invoice_link, encode_stars_payload
 from app.config import settings
 from app.core.image_pipeline import generate_character_photo
 from app.core.intimacy import XP_REWARDS, compute_level_for_xp, get_stage, progress_to_next_level
@@ -523,15 +526,67 @@ async def tma_direct_chat(
     await state_store.append_turn(rel.id, "assistant", gen.reply_text)
     rel.intimacy_xp = (rel.intimacy_xp or 0) + XP_REWARDS["chat_turn"]
     rel.intimacy_level = compute_level_for_xp(rel.intimacy_xp)
+    # Precise last_user_msg_at + touch_activity so the proactive worker measures idle from the user's actual last touch,
+    # and so daily VIP quotas reset at UTC rollover for mini-app users too.
+    now_utc = datetime.now(timezone.utc)
+    rel.last_user_msg_at = now_utc
+    rel.last_message_at = now_utc
+    rel.proactive_pings_sent = 0
+    user.touch_activity(now_utc)
     await db.commit()
 
     await update_relationship_memory_and_scene(db, rel, await state_store.get_recent_turns(rel.id, limit=10))
+
+    # Auto-render a contextual photo if the LLM flagged trigger_photo OR the client explicitly requested one.
+    # This matches the native Telegram chat flow and closes the parity gap called out in the P0 audit.
+    photo_card: Optional[Dict[str, Any]] = None
+    should_render_photo = bool(getattr(gen, "trigger_photo", False) or req.request_photo)
+    if should_render_photo:
+        try:
+            scene_prompt = getattr(gen, "photo_scene_prompt", "") or "intimate candid mirror selfie, soft natural light"
+            rating = getattr(gen, "photo_rating", "tease") or "tease"
+            bundle = await generate_character_photo(persona, rel, scene_prompt, rating=rating)
+            unlocked = bool(user.is_vip and user.daily_vip_photos_used < 30)
+            if unlocked:
+                user.daily_vip_photos_used += 1
+            vm = VaultMedia(
+                user_id=user.id,
+                relationship_id=rel.id,
+                persona_id=persona.id,
+                rating=rating,
+                caption=f"{persona.display_name(user.lang_code)} — Private",
+                prompt_used=bundle.prompt_used,
+                blurred_path=str(bundle.blurred_path),
+                tease_path=str(bundle.tease_path),
+                full_path=str(bundle.full_path),
+                star_price=settings.photo_unlock_stars,
+                is_unlocked=unlocked,
+                unlock_source="vip_allowance" if unlocked else None,
+            )
+            db.add(vm)
+            await db.flush()
+            vm.tg_paid_payload = encode_stars_payload("photo_unlock", user.id, vm.id)
+            await db.commit()
+            variant = "full" if unlocked else "blurred"
+            sig = _sign_media_token(vm.id, user.id, variant)
+            photo_card = {
+                "id": vm.id,
+                "rating": vm.rating,
+                "caption": vm.caption,
+                "is_unlocked": vm.is_unlocked,
+                "star_price": vm.star_price,
+                "image_url": f"/api/tma/vault/media/{vm.id}?uid={user.id}&v={variant}&sig={sig}",
+            }
+        except Exception as photo_exc:
+            # Never fail the chat reply because photo render hiccuped — log and continue.
+            logging.getLogger(__name__).warning("auto photo-gen in /chat failed: %s", photo_exc)
 
     return {
         "reply": gen.reply_text,
         "energy_balance": user.energy_balance,
         "intimacy": progress_to_next_level(rel.intimacy_xp),
         "scene_state": rel.scene_state_json,
+        "photo": photo_card,
     }
 
 
@@ -539,10 +594,30 @@ async def tma_direct_chat(
 async def tma_create_checkout(
     req: CheckoutRequest,
     user: User = Depends(get_current_webapp_user),
+    db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     product = get_product(req.product_code)
     if product is None:
         raise HTTPException(status_code=404, detail="Unknown product")
+
+    # Server-side welcome tripwire eligibility gate — stop the invoice from being minted at all.
+    try:
+        assert_welcome_tripwire_eligible(user, product.code)
+    except TripwireNotEligibleError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+    # Strict IDOR guard on VaultMedia: only the owning user may create a checkout against their own media.
+    if req.vault_media_id is not None:
+        owned = (
+            await db.execute(
+                select(VaultMedia.id).where(
+                    VaultMedia.id == req.vault_media_id,
+                    VaultMedia.user_id == user.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if owned is None:
+            raise HTTPException(status_code=403, detail="vault_media_id does not belong to this user")
 
     if req.provider == "tg_stars":
         invoice_url = await create_stars_webapp_invoice_link(

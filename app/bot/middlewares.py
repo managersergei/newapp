@@ -63,7 +63,8 @@ class UserAndSafetyMiddleware(BaseMiddleware):
                 await db.commit()
                 await db.refresh(user)
             else:
-                user.last_active_at = datetime.now(timezone.utc)
+                # touch_activity atomically bumps last_active_at AND resets daily VIP quotas on UTC date rollover.
+                user.touch_activity(datetime.now(timezone.utc))
                 await db.commit()
 
             if user.is_banned:

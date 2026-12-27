@@ -167,7 +167,8 @@ class NativeTelegramDispatcher:
             await db.commit()
             await db.refresh(user)
         else:
-            user.last_active_at = datetime.now(timezone.utc)
+            # touch_activity bumps last_active_at AND resets daily VIP photo/voice quotas on UTC date rollover.
+            user.touch_activity(datetime.now(timezone.utc))
             await db.commit()
         return user
 
@@ -480,6 +481,58 @@ class NativeTelegramDispatcher:
                         chat_id,
                         f"Activated: {out.product.title_ru if user.lang_code.startswith('ru') else out.product.title_en}. Energy: {user.energy_balance}",
                     )
+                    # Gift parity: when a Gift is purchased, settle_paid_transaction mutates scene_state_json
+                    # (outfit for lingerie, location for hotel, mood for wine). We also render a fresh
+                    # contextual VaultMedia so the user immediately sees the gift effect — matching the aiogram flow.
+                    if out.product.kind == "gift" and out.product.gift_scene_prompt and user.active_persona_id:
+                        persona_obj = (
+                            await db.execute(select(Persona).where(Persona.id == user.active_persona_id))
+                        ).scalar_one_or_none()
+                        if persona_obj is not None:
+                            rel_obj = (
+                                await db.execute(
+                                    select(Relationship).where(
+                                        Relationship.user_id == user.id,
+                                        Relationship.persona_id == persona_obj.id,
+                                    )
+                                )
+                            ).scalar_one_or_none()
+                            if rel_obj is not None:
+                                bundle = await generate_character_photo(
+                                    persona_obj, rel_obj, out.product.gift_scene_prompt, rating="tease"
+                                )
+                                vm_gift = VaultMedia(
+                                    user_id=user.id,
+                                    relationship_id=rel_obj.id,
+                                    persona_id=persona_obj.id,
+                                    rating="tease",
+                                    caption=f"Gift reaction — {out.product.code}",
+                                    prompt_used=bundle.prompt_used,
+                                    blurred_path=str(bundle.blurred_path),
+                                    tease_path=str(bundle.tease_path),
+                                    full_path=str(bundle.full_path),
+                                    star_price=settings.photo_unlock_stars,
+                                    is_unlocked=True,
+                                    unlock_source="gift",
+                                )
+                                db.add(vm_gift)
+                                await db.flush()
+                                vm_gift.tg_paid_payload = encode_stars_payload("photo_unlock", user.id, vm_gift.id)
+                                # Track the gift "obsession" counter in scene state for future escalation.
+                                scene_mut = dict(rel_obj.scene_state_json or {})
+                                scene_mut["gift_obsession"] = int(scene_mut.get("gift_obsession", 0)) + 1
+                                rel_obj.scene_state_json = scene_mut
+                                await db.commit()
+                                reaction = (
+                                    "*медленно открывает коробку и затихает на пару секунд*"
+                                    if user.lang_code.startswith("ru")
+                                    else "*slowly unwraps it and goes quiet for a beat*"
+                                )
+                                await self.client.send_photo_file(
+                                    chat_id=chat_id,
+                                    photo_path=str(bundle.tease_path),
+                                    caption=reaction,
+                                )
                     return
 
                 text = (msg.get("text") or msg.get("caption") or "").strip()
