@@ -7,7 +7,7 @@ from typing import Dict, Optional
 @dataclass(frozen=True)
 class ProductSpec:
     code: str
-    kind: str  # media | energy | vip | gift
+    kind: str  # media | energy | vip | gift | tripwire | anchor
     title_ru: str
     title_en: str
     desc_ru: str
@@ -19,9 +19,29 @@ class ProductSpec:
     vip_days: int = 0
     intimacy_xp_grant: int = 0
     gift_scene_prompt: str = ""
+    # v2.0 psychology-of-pricing fields
+    badge: str = ""  # "most_popular" | "best_value" | "one_time_only" | "anchor"
+    strikethrough_stars: int = 0  # Shows "~~250~~ 99" style framing
+    one_time: bool = False  # Enforced server-side by assert_welcome_tripwire_eligible
 
 
 PRODUCTS: Dict[str, ProductSpec] = {
+    "welcome_tripwire": ProductSpec(
+        code="welcome_tripwire",
+        kind="tripwire",
+        title_ru="Welcome Tripwire (-60%) — 99 Stars",
+        title_en="Welcome Tripwire (-60%) — 99 Stars",
+        desc_ru="Разовый пакет новичка: 110 Энергии + 60 XP близости. Доступен ТОЛЬКО до первой оплаты.",
+        desc_en="One-time welcome offer: 110 Energy + 60 Intimacy XP. Only available before your first purchase.",
+        stars_price=99,
+        usd_price=1.99,
+        rub_price=179,
+        energy_grant=110,
+        intimacy_xp_grant=60,
+        badge="one_time_only",
+        strikethrough_stars=250,
+        one_time=True,
+    ),
     "photo_unlock": ProductSpec(
         code="photo_unlock",
         kind="media",
@@ -77,8 +97,8 @@ PRODUCTS: Dict[str, ProductSpec] = {
     "vip_month": ProductSpec(
         code="vip_month",
         kind="vip",
-        title_ru="VIP Unlimited — 30 дней",
-        title_en="VIP Unlimited — 30 Days",
+        title_ru="VIP Unlimited — 30 дней · ХИТ",
+        title_en="VIP Unlimited — 30 Days · MOST POPULAR",
         desc_ru="Полный безлимит текста 18+, доступ ко всем героиням, Private Vault + 400 энергии",
         desc_en="Full 30-day unlimited 18+ chat, Custom Girl Builder, Private Vault + 400 energy",
         stars_price=1750,
@@ -87,6 +107,22 @@ PRODUCTS: Dict[str, ProductSpec] = {
         energy_grant=400,
         vip_days=30,
         intimacy_xp_grant=250,
+        badge="most_popular",
+    ),
+    "royal_obsession": ProductSpec(
+        code="royal_obsession",
+        kind="anchor",
+        title_ru="Royal Obsession Pass — 3500 Stars",
+        title_en="Royal Obsession Pass — 3500 Stars",
+        desc_ru="Премиальный якорный тариф: 90 дней VIP, 1200 Энергии, +500 XP, приоритетная GPU-очередь и эксклюзивные 18+ сцены.",
+        desc_en="Premium anchor pass: 90 days VIP, 1200 Energy, +500 XP, priority GPU queue, exclusive 18+ scenes.",
+        stars_price=3500,
+        usd_price=44.99,
+        rub_price=4290,
+        energy_grant=1200,
+        vip_days=90,
+        intimacy_xp_grant=500,
+        badge="anchor",
     ),
 }
 

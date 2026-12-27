@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     tts_model: str = "fish-speech-1.5"
     ffmpeg_bin: str = "ffmpeg"
 
+    # Incoming Voice STT (Whisper-compatible: Groq / OpenAI / OpenRouter)
+    stt_api_url: str = ""
+    stt_api_key: str = ""
+    stt_model: str = "whisper-large-v3-turbo"
+
     # Multi-Billing
     cryptopay_api_token: str = ""
     cryptopay_base_url: str = "https://pay.crypt.bot/api"

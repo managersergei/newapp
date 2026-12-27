@@ -27,6 +27,9 @@ from app.core.memory_engine import (
 )
 from app.core.redis_store import state_store
 from app.core.safety_guard import enforce_safety_or_ban
+from app.core.streak import claim_daily, get_streak_status
+from app.core.stt_pipeline import transcribe_telegram_voice
+from app.core.video_note_pipeline import synthesize_video_note
 from app.core.voice_pipeline import synthesize_voice_note
 from app.db.models import Message as DbMessage, Persona, Relationship, Transaction, User, VaultMedia
 from app.db.session import AsyncSessionLocal
@@ -231,6 +234,22 @@ class NativeTelegramDispatcher:
             ogg = await synthesize_voice_note(persona, hook)
             await self.client.send_voice_file(chat_id=chat_id, ogg_path=ogg)
             user.free_voice_used = True
+
+        # Deep-link scene starts (scene_* via /start arg) earn a free 360x360 video note from the heroine —
+        # massive first-impression hook on cold prelander traffic. Default "/start" without a scene skips this.
+        if scene_slug and scene_slug != "default":
+            try:
+                mp4_path = await synthesize_video_note(
+                    persona=persona,
+                    relationship=rel,
+                    source_image_path=photo.tease_path,
+                    scene_caption=hook,
+                    duration_s=3.5,
+                )
+                await self.client.send_video_note_file(chat_id=chat_id, mp4_path=mp4_path)
+            except Exception as exc:
+                logger.warning("Video note render skipped: %s", exc)
+
         rel.last_message_at = datetime.now(timezone.utc)
         await db.commit()
 
@@ -614,6 +633,27 @@ class NativeTelegramDispatcher:
                                 )
                     return
 
+                # Incoming Voice from the USER — transcribe via Whisper-compatible STT and treat as a chat turn.
+                if "voice" in msg or "audio" in msg:
+                    voice_obj = msg.get("voice") or msg.get("audio") or {}
+                    file_id = voice_obj.get("file_id")
+                    if file_id:
+                        transcript = await transcribe_telegram_voice(
+                            file_id=file_id,
+                            bot_token=settings.bot_token,
+                            lang_hint=user.lang_code,
+                        )
+                        if transcript:
+                            await self._handle_chat_turn(db, chat_id, user, transcript)
+                        else:
+                            fallback = (
+                                "хм, не услышала твой голосовой — попробуй ещё раз или напиши текстом."
+                                if user.lang_code.startswith("ru")
+                                else "I couldn't quite catch that voice note — try again or type it out."
+                            )
+                            await self.client.send_message(chat_id, fallback)
+                    return
+
                 text = (msg.get("text") or msg.get("caption") or "").strip()
                 if not text:
                     return
@@ -683,6 +723,38 @@ class NativeTelegramDispatcher:
                 if text.startswith("/status"):
                     prog_txt = f"Energy: {user.energy_balance} | VIP: {'Active' if user.is_vip else 'No'}"
                     await self.client.send_message(chat_id, prog_txt, reply_markup=_kb_paywall(user.lang_code))
+                    return
+
+                if text.startswith("/daily"):
+                    is_ru = user.lang_code.startswith("ru")
+                    status = get_streak_status(user)
+                    if status.can_claim_today:
+                        result = claim_daily(user)
+                        if result.claimed:
+                            await db.commit()
+                            bonus_line = (
+                                "\n🎁 + бесплатный Tease в Vault" if result.reward_day7_tease and is_ru
+                                else ("\n🎁 + free Tease in Vault" if result.reward_day7_tease else "")
+                            )
+                            msg_txt = (
+                                f"🔥 День {result.streak_days} серии!\n+{result.reward_energy} Energy сейчас на счёт.{bonus_line}\n\n"
+                                f"Лучшая серия: {result.streak_best} дн. Возвращайся завтра — не рви цепочку."
+                                if is_ru
+                                else
+                                f"🔥 Day {result.streak_days} of your streak!\n+{result.reward_energy} Energy credited.{bonus_line}\n\n"
+                                f"Best streak: {result.streak_best} days. Come back tomorrow — don't break it."
+                            )
+                            await self.client.send_message(chat_id, msg_txt)
+                            return
+                    msg_txt = (
+                        f"⏳ Ты уже забрал награду сегодня.\nСерия: {status.streak_days} дн. (лучшая: {status.streak_best}).\n"
+                        f"Завтра тебя ждут +{status.next_reward_energy} Energy."
+                        if is_ru
+                        else
+                        f"⏳ You already claimed today.\nStreak: {status.streak_days} days (best: {status.streak_best}).\n"
+                        f"Tomorrow unlocks +{status.next_reward_energy} Energy."
+                    )
+                    await self.client.send_message(chat_id, msg_txt)
                     return
 
                 # Hard Safety Guardrail before any AI engine call

@@ -54,6 +54,11 @@ class User(Base):
     partner_balance_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     partner_total_earned_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
 
+    # v2.0 Daily Check-In Streak Engine
+    streak_days: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    streak_best: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_streak_claim_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
     active_persona_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("personas.id", ondelete="SET NULL"), nullable=True
     )

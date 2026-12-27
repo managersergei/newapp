@@ -23,14 +23,16 @@ from app.config import settings
 from app.core.image_pipeline import generate_character_photo
 from app.core.intimacy import XP_REWARDS, compute_level_for_xp, get_stage, progress_to_next_level
 from app.core.llm_router import generate_roleplay_reply
+from app.core.streak import claim_daily, get_streak_status
 from app.core.memory_engine import (
     detect_overused_phrases,
     recall_relevant_facts,
+    store_episodic_fact,
     update_relationship_memory_and_scene,
 )
 from app.core.redis_store import state_store
-from app.core.safety_guard import enforce_safety_or_ban
-from app.db.models import Message as DbMessage, Persona, Relationship, Transaction, User, VaultMedia
+from app.core.safety_guard import enforce_safety_or_ban, inspect_text_strict
+from app.db.models import MemoryFact, Message as DbMessage, Persona, Relationship, Transaction, User, VaultMedia
 from app.db.session import get_db
 from app.webapp_api.auth import get_current_webapp_user
 
@@ -407,12 +409,41 @@ async def tma_stream_vault_image(
     return FileResponse(target, media_type="image/jpeg")
 
 
+POSE_CATALOG: Dict[str, str] = {
+    "mirror_selfie": "intimate close-up full-length mirror selfie, phone held just below the bust, soft bokeh",
+    "bed_pov": "bedroom POV shot from his vantage lying on king-size sheets, soft warm lamp glow, eye contact over bare shoulder",
+    "steamy_shower": "steamy foggy glass shower selfie, water droplets on glass, hair wet and tousled, backlit by bathroom sconce",
+    "night_window": "night cityscape panoramic window silhouette, neon rim light across the collarbones, chilled champagne glass in hand",
+    "backseat_night": "leather backseat of a parked luxury car at night, low interior light, rain on side window, shoulder slipping out of jacket",
+}
+OUTFIT_CATALOG: Dict[str, str] = {
+    "current": "",  # Empty = inherit current scene_state_json.outfit
+    "black_sheer_lace": "black sheer lace lingerie set with delicate straps",
+    "oversized_shirt": "oversized unbuttoned white dress shirt, bare legs",
+    "bath_towel": "white bath towel wrapped just above the chest, bare shoulders",
+    "silk_robe": "unbuttoned black silk robe over bare skin, loose knot at the waist",
+    "evening_dress": "form-fitting backless evening dress, hair pinned up",
+}
+
+
+class VaultPreviewRequest(BaseModel):
+    pose: Optional[str] = None
+    outfit: Optional[str] = None
+
+
+@router.get("/vault/pose-catalog")
+async def tma_vault_pose_catalog() -> Dict[str, Any]:
+    """Return the available pose & wardrobe menu for the Vault director UI."""
+    return {"poses": list(POSE_CATALOG.keys()), "outfits": list(OUTFIT_CATALOG.keys())}
+
+
 @router.post("/vault/generate-preview")
 async def tma_generate_new_vault_photo(
+    req: Optional[VaultPreviewRequest] = None,
     user: User = Depends(get_current_webapp_user),
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Lets user trigger a fresh contextual private selfie directly from the Mini App."""
+    """Pose & Wardrobe Director: user picks pose + outfit; falls back to a generic private selfie otherwise."""
     if not user.active_persona_id:
         raise HTTPException(status_code=400, detail="Select a companion first")
 
@@ -428,11 +459,30 @@ async def tma_generate_new_vault_photo(
     if not persona or not rel:
         raise HTTPException(status_code=404, detail="Active relationship not found")
 
+    pose_key = (req.pose or "").strip() if req else ""
+    outfit_key = (req.outfit or "").strip() if req else ""
+    pose_hint = POSE_CATALOG.get(pose_key) if pose_key else None
+    outfit_hint = OUTFIT_CATALOG.get(outfit_key) if outfit_key else None
+
+    if pose_hint is None and pose_key:
+        raise HTTPException(status_code=400, detail=f"Unknown pose '{pose_key}'")
+    if outfit_hint is None and outfit_key and outfit_key != "current":
+        raise HTTPException(status_code=400, detail=f"Unknown outfit '{outfit_key}'")
+
+    scene_hint_parts = []
+    if pose_hint:
+        scene_hint_parts.append(pose_hint)
+    else:
+        scene_hint_parts.append("intimate private selfie requested from Vault")
+    if outfit_hint:
+        scene_hint_parts.append(f"wearing {outfit_hint}")
+    scene_hint = ", ".join(scene_hint_parts)
+
     rating = "nsfw" if rel.intimacy_level >= 3 else "tease"
     bundle = await generate_character_photo(
         persona=persona,
         relationship=rel,
-        scene_hint="intimate private selfie requested from Vault",
+        scene_hint=scene_hint,
         rating=rating,
     )
     unlocked = bool(user.is_vip and user.daily_vip_photos_used < 30)
@@ -457,6 +507,25 @@ async def tma_generate_new_vault_photo(
     await db.commit()
     await db.refresh(vm)
 
+    # Collection progress: how many Vault photos exist on this persona for this user.
+    total_for_persona = (
+        await db.execute(
+            select(func.count(VaultMedia.id)).where(
+                VaultMedia.user_id == user.id,
+                VaultMedia.persona_id == persona.id,
+            )
+        )
+    ).scalar_one()
+    unlocked_for_persona = (
+        await db.execute(
+            select(func.count(VaultMedia.id)).where(
+                VaultMedia.user_id == user.id,
+                VaultMedia.persona_id == persona.id,
+                VaultMedia.is_unlocked.is_(True),
+            )
+        )
+    ).scalar_one()
+
     variant = "full" if vm.is_unlocked else "blur"
     sig = _sign_media_token(vm.id, user.id, variant)
     return {
@@ -467,7 +536,14 @@ async def tma_generate_new_vault_photo(
             "caption": vm.caption,
             "is_unlocked": vm.is_unlocked,
             "star_price": vm.star_price,
+            "pose": pose_key or None,
+            "outfit": outfit_key or None,
             "image_url": f"/api/tma/vault/media/{vm.id}?uid={user.id}&v={variant}&sig={sig}",
+        },
+        "collection": {
+            "persona_slug": persona.slug,
+            "total": int(total_for_persona),
+            "unlocked": int(unlocked_for_persona),
         },
     }
 
@@ -606,6 +682,163 @@ async def tma_direct_chat(
         "scene_state": rel.scene_state_json,
         "photo": photo_card,
     }
+
+
+@router.get("/daily")
+async def tma_daily_status(
+    user: User = Depends(get_current_webapp_user),
+) -> Dict[str, Any]:
+    """Return the current Daily Check-In Streak snapshot: whether the user can claim today and what they'd earn."""
+    status = get_streak_status(user)
+    return {
+        "streak_days": status.streak_days,
+        "streak_best": status.streak_best,
+        "can_claim_today": status.can_claim_today,
+        "next_reward_energy": status.next_reward_energy,
+        "next_reward_is_day7_tease": status.next_reward_is_day7_tease,
+        "last_claim_utc_date": status.last_claim_utc_date,
+    }
+
+
+@router.post("/daily")
+async def tma_daily_claim(
+    user: User = Depends(get_current_webapp_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Idempotent one-per-UTC-day Energy reward on the Daily Check-In Streak."""
+    result = claim_daily(user)
+    if not result.claimed:
+        return {
+            "claimed": False,
+            "reason": result.reason,
+            "streak_days": result.streak_days,
+            "streak_best": result.streak_best,
+            "reward_energy": 0,
+            "energy_balance": user.energy_balance,
+        }
+    await db.commit()
+    return {
+        "claimed": True,
+        "streak_days": result.streak_days,
+        "streak_best": result.streak_best,
+        "reward_energy": result.reward_energy,
+        "reward_day7_tease": result.reward_day7_tease,
+        "energy_balance": user.energy_balance,
+    }
+
+
+class MemoryUpsertRequest(BaseModel):
+    fact_text: str = Field(..., min_length=3, max_length=400)
+    pin: bool = False
+    persona_slug: Optional[str] = None  # if omitted, uses active persona relationship
+
+
+@router.get("/memories")
+async def tma_list_memories(
+    user: User = Depends(get_current_webapp_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """List what the active heroine has memorized about this user, sorted by pinned-first then recency."""
+    if not user.active_persona_id:
+        return {"memories": [], "persona_slug": None}
+    rel = (
+        await db.execute(
+            select(Relationship).where(
+                Relationship.user_id == user.id,
+                Relationship.persona_id == user.active_persona_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if rel is None:
+        return {"memories": [], "persona_slug": None}
+    rows = (
+        await db.execute(
+            select(MemoryFact)
+            .where(MemoryFact.relationship_id == rel.id)
+            .order_by(MemoryFact.importance.desc(), MemoryFact.created_at.desc())
+            .limit(80)
+        )
+    ).scalars().all()
+    persona = (await db.execute(select(Persona).where(Persona.id == user.active_persona_id))).scalar_one_or_none()
+    return {
+        "persona_slug": persona.slug if persona else None,
+        "memories": [
+            {
+                "id": m.id,
+                "category": m.category,
+                "fact_text": m.fact_text,
+                "importance": m.importance,
+                "is_pinned": m.importance >= 2.0,
+                "created_at": m.created_at.isoformat(),
+            }
+            for m in rows
+        ],
+    }
+
+
+@router.post("/memories")
+async def tma_add_memory(
+    req: MemoryUpsertRequest,
+    user: User = Depends(get_current_webapp_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Add or pin a memory fact. Pinned facts get importance=2.0 and enter every system prompt."""
+    # 21+ Hard Safety Guardrail on any content written into persistent memory.
+    verdict = inspect_text_strict(req.fact_text)
+    if not verdict.allowed:
+        raise HTTPException(status_code=400, detail="Blocked by 21+ Hard Safety Guardrail")
+    if not user.active_persona_id:
+        raise HTTPException(status_code=400, detail="Select a companion first")
+    rel = (
+        await db.execute(
+            select(Relationship).where(
+                Relationship.user_id == user.id,
+                Relationship.persona_id == user.active_persona_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if rel is None:
+        rel = Relationship(user_id=user.id, persona_id=user.active_persona_id, intimacy_level=1, intimacy_xp=0)
+        db.add(rel)
+        await db.commit()
+        await db.refresh(rel)
+    importance = 2.0 if req.pin else 1.5
+    fact = await store_episodic_fact(
+        db,
+        relationship_id=rel.id,
+        fact_text=req.fact_text,
+        category="user_pinned" if req.pin else "user_added",
+        importance=importance,
+    )
+    return {
+        "ok": True,
+        "memory": {
+            "id": fact.id,
+            "fact_text": fact.fact_text,
+            "importance": fact.importance,
+            "is_pinned": fact.importance >= 2.0,
+            "category": fact.category,
+            "created_at": fact.created_at.isoformat(),
+        },
+    }
+
+
+@router.delete("/memories/{memory_id}")
+async def tma_delete_memory(
+    memory_id: int,
+    user: User = Depends(get_current_webapp_user),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Delete a memory fact. IDOR-guarded: only owner of the relationship may delete."""
+    fact = (await db.execute(select(MemoryFact).where(MemoryFact.id == memory_id))).scalar_one_or_none()
+    if fact is None:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    rel = (await db.execute(select(Relationship).where(Relationship.id == fact.relationship_id))).scalar_one_or_none()
+    if rel is None or rel.user_id != user.id:
+        raise HTTPException(status_code=403, detail="Not your memory")
+    await db.delete(fact)
+    await db.commit()
+    return {"ok": True, "deleted_id": memory_id}
 
 
 class RevealThoughtRequest(BaseModel):

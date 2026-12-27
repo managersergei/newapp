@@ -117,6 +117,30 @@ class NativeTelegramClient:
         resp.raise_for_status()
         return resp.json()["result"]
 
+    async def send_video_note_file(
+        self,
+        chat_id: int,
+        mp4_path: str | Path,
+        length: int = 360,
+        duration: int = 4,
+    ) -> Any:
+        """sendVideoNote: Telegram-native round 360x360 MP4 H.264 bubble."""
+        p = Path(mp4_path)
+        if self.is_dry_mode:
+            entry = {"method": "sendVideoNote", "chat_id": chat_id, "video_note": str(p)}
+            self.outbox_log.append(entry)
+            return entry
+
+        data: Dict[str, Any] = {"chat_id": str(chat_id), "length": str(length), "duration": str(duration)}
+        with p.open("rb") as fh:
+            resp = await self._client.post(
+                f"{self.base_url}/sendVideoNote",
+                data=data,
+                files={"video_note": (p.name, fh, "video/mp4")},
+            )
+        resp.raise_for_status()
+        return resp.json()["result"]
+
     async def send_paid_media_photo(
         self,
         chat_id: int,
