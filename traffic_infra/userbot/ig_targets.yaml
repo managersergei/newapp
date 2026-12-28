@@ -1,0 +1,22 @@
+# Instagram target accounts for comment seeding. Add real handles your warmed IG accounts
+# will comment under. Target accounts should have >10k followers, high engagement, and
+# post SFW-aesthetic content (no NSFW-flagged accounts — those get your comments nuked).
+
+accounts:
+  - handle: "@example_aesthetic_boudoir"
+    followers_estimate: 85000
+    niche: "boudoir-aesthetic"
+    notes: "Post rhythm: 3-4 posts/week, best comment slot: 20:00 UTC"
+
+  - handle: "@example_night_mood"
+    followers_estimate: 42000
+    niche: "nighttime-aesthetic"
+    notes: "Mostly reels — comment under reels within 2h of post"
+
+  - handle: "@example_coffee_romance"
+    followers_estimate: 68000
+    niche: "coffee-romance"
+    notes: "Low-stakes comments, moody vibes work best"
+
+# NOTE: Pre-approve targets before running — Instagram is aggressive about reporting from
+# accounts in the same niche. Vary the targets per account to avoid pattern detection.

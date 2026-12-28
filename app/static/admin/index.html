@@ -46,6 +46,13 @@
     .verdict-KILL { background: rgba(225,29,72,0.22); color: #fda4af; border: 1px solid rgba(225,29,72,0.5); }
     .verdict-CONTINUE { background: rgba(192,132,252,0.22); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.5); }
     .verdict-NO_DATA { background: rgba(255,255,255,0.08); color: var(--muted); border: 1px solid var(--border); }
+    .farm-pill { display:inline-block; padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.3px; margin-right: 6px; }
+    .farm-pill-clean { background: rgba(255,255,255,0.08); color: var(--muted); border: 1px solid var(--border); }
+    .farm-pill-warming { background: rgba(245,158,11,0.22); color: #fcd34d; border: 1px solid rgba(245,158,11,0.5); }
+    .farm-pill-active { background: rgba(16,185,129,0.22); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.5); }
+    .farm-pill-cooldown { background: rgba(192,132,252,0.22); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.5); }
+    .farm-pill-burned { background: rgba(225,29,72,0.22); color: #fda4af; border: 1px solid rgba(225,29,72,0.5); }
+    code { background: rgba(255,255,255,0.05); padding: 1px 6px; border-radius: 4px; font-size: 11.5px; }
   </style>
 </head>
 <body>
@@ -98,15 +105,17 @@
     }
     async function loadMetrics() {
       try {
-        const [mRes, cRes, xRes] = await Promise.all([
+        const [mRes, cRes, xRes, fRes] = await Promise.all([
           fetch("/api/admin/metrics", { headers: { "X-Admin-Key": getKey() } }),
           fetch("/api/admin/cohorts", { headers: { "X-Admin-Key": getKey() } }),
           fetch("/api/admin/experiments", { headers: { "X-Admin-Key": getKey() } }),
+          fetch("/api/admin/userbot", { headers: { "X-Admin-Key": getKey() } }),
         ]);
         const d = await mRes.json();
         if (!mRes.ok) throw new Error(d.detail || "Unauthorized");
         const cohortD = cRes.ok ? await cRes.json() : { cohorts: [] };
         const expD = xRes.ok ? await xRes.json() : { experiments: [] };
+        const farmD = fRes.ok ? await fRes.json() : { stats: null, accounts: [], recent_log: [] };
         const k = d.kpis;
         const u = d.unit_costs;
         const s = d.safety;
@@ -157,6 +166,10 @@
             <h3>Active Experiments (per-arm live verdict)</h3>
             ${renderExperiments(expD.experiments || [])}
           </div>
+          <div class="panel">
+            <h3>Userbot Farm · 24h Activity</h3>
+            ${renderFarm(farmD)}
+          </div>
         `;
       } catch (e) {
         setMsg("Auth Error: " + e.message);
@@ -189,6 +202,52 @@
             </table>
           </div>`;
       }).join("");
+    }
+
+    function renderFarm(farm) {
+      if (!farm || !farm.stats) {
+        return `<p class="muted">No farm state yet. Register accounts via <code>traffic_infra.userbot.*</code> CLIs.</p>`;
+      }
+      const s = farm.stats;
+      const stateBadges = Object.entries(s.by_state || {})
+        .map(([state, cnt]) => `<span class="farm-pill farm-pill-${esc(state)}">${esc(state)}: ${cnt}</span>`)
+        .join(" ");
+      const accountRows = (farm.accounts || []).map((a) => `
+        <tr>
+          <td><code>${esc(a.account_id)}</code></td>
+          <td>${esc(a.platform)}</td>
+          <td><span class="farm-pill farm-pill-${esc(a.state)}">${esc(a.state)}</span></td>
+          <td>${Number(a.actions_today)}</td>
+          <td>${Number(a.actions_total)}</td>
+          <td>${Number(a.activity_24h.delivered || 0)} / ${Number(a.activity_24h.dry_run || 0)} / ${Number(a.activity_24h.errors || 0)}</td>
+          <td>${a.strikes > 0 ? `<span class="farm-pill farm-pill-burned">${a.strikes}</span>` : 0}</td>
+          <td class="muted" style="font-size:11px">${a.last_action_at ? esc(a.last_action_at.slice(0, 19).replace('T', ' ')) : '—'}</td>
+        </tr>`).join("") || `<tr><td colspan="8" class="muted">No accounts registered yet.</td></tr>`;
+      const logRows = (farm.recent_log || []).slice(-20).reverse().map((r) => `
+        <tr>
+          <td class="muted" style="font-size:11px">${esc(r.ts_utc.slice(11, 19))}</td>
+          <td><code>${esc(r.account_id)}</code></td>
+          <td>${esc(r.platform)}</td>
+          <td>${esc(r.action)}</td>
+          <td class="muted" style="font-size:11px">${esc(r.target)}</td>
+          <td><span class="farm-pill farm-pill-${esc(r.outcome === 'delivered' ? 'active' : r.outcome === 'dry_run' ? 'warming' : 'burned')}">${esc(r.outcome)}</span></td>
+        </tr>`).join("") || `<tr><td colspan="6" class="muted">No activity logged in the last 24h.</td></tr>`;
+      return `
+        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;align-items:baseline">
+          <span><strong style="font-size:22px">${s.total_accounts}</strong> <span class="muted">accounts</span></span>
+          <span><strong style="font-size:22px">${s.actions_24h}</strong> <span class="muted">actions · 24h</span></span>
+          <span><strong style="font-size:22px">${s.actions_7d}</strong> <span class="muted">· 7d</span></span>
+          <div style="margin-left:auto">${stateBadges}</div>
+        </div>
+        <table style="margin-bottom:14px">
+          <thead><tr><th>Account</th><th>Platform</th><th>State</th><th>Today</th><th>Total</th><th>24h ok/dry/err</th><th>Strikes</th><th>Last action</th></tr></thead>
+          <tbody>${accountRows}</tbody>
+        </table>
+        <h4 class="muted" style="font-size:12px;letter-spacing:0.5px;text-transform:uppercase;margin-bottom:8px">Recent 20 actions</h4>
+        <table>
+          <thead><tr><th>Time</th><th>Account</th><th>Platform</th><th>Action</th><th>Target</th><th>Outcome</th></tr></thead>
+          <tbody>${logRows}</tbody>
+        </table>`;
     }
 
     loadMetrics();

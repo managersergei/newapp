@@ -1,0 +1,37 @@
+# Telegram chats shortlist for the DM blaster. Replace these example mentions with the
+# real chats you've approved for outreach. The blaster only scrapes authors who posted
+# in the last 24h (reduces spam likelihood vs cold list-dumping).
+
+chats:
+  - mention: "@ai_companion_discussion"
+    lang: en
+    scene_fit: ["strict_boss", "late_neighbor"]
+    sample_name: ""
+    notes: "English AI companion community. SFW-friendly tone preferred."
+
+  - mention: "@telegram_ai_bots_ru"
+    lang: ru
+    scene_fit: ["strict_boss"]
+    sample_name: ""
+    notes: "RU AI bots community. Keep copy neutral, no explicit 21+ wording in DM."
+
+  - mention: "@openrouter_users"
+    lang: en
+    scene_fit: ["strict_boss"]
+    sample_name: ""
+    notes: "Builders using OpenRouter — technical angle works better than romance angle."
+
+  - mention: "@nsfw_ai_chat"
+    lang: en
+    scene_fit: ["midnight_ex", "late_neighbor"]
+    sample_name: ""
+    notes: "Direct NSFW community. Can use 21+ tag freely."
+
+  - mention: "@dating_ru_chat"
+    lang: ru
+    scene_fit: ["late_neighbor", "midnight_ex"]
+    sample_name: ""
+    notes: "RU dating general chat. Low-NSFW tone."
+
+# IMPORTANT: Pyrogram FloodWait handling — never add more than 10 chats here when running
+# a single account's scrape pass, otherwise `get_chat_history` quota saturates in ~15 min.

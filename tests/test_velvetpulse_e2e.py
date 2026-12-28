@@ -76,6 +76,8 @@ from traffic_infra.publishers.tg_showcase import build_week_queue as build_showc
 from traffic_infra.publishers.vk_poster import build_vk_plan
 from traffic_infra.publishers.x_poster import build_x_plan
 from traffic_infra.publishers.youtube_shorts_planner import build_shorts_plan
+from traffic_infra.userbot.farm_state import AccountSession, FarmStateStore, PostingLog
+from traffic_infra.userbot.tg_dm_blaster import plan_run as tg_dm_plan_run
 
 
 def _build_signed_telegram_init_data(tg_id: int, first_name: str = "Sergei") -> str:
@@ -911,6 +913,94 @@ def test_19_funnel_analyzer_scale_kill_on_synthetic_data():
         assert by_tag["scalewin"].verdict == "SCALE"
         assert by_tag["killbucket"].verdict == "KILL"
         assert by_tag["scalewin"].rpv_usd > 0.3
+
+    asyncio.run(_run())
+
+
+def test_29_farm_state_lifecycle_and_strike_burn():
+    """FarmStateStore: register → mark_action → flood_wait cooldown → 2 strikes burn."""
+    import tempfile as _tempfile
+
+    state_path = Path(_tempfile.mkdtemp(prefix="velvet_farm_")) / "state.json"
+    log_path = state_path.parent / "log.jsonl"
+    store = FarmStateStore(state_path=state_path, log_path=log_path)
+
+    acc = AccountSession(account_id="tg_test_01", platform="telegram", session_ref="sess_test", state="clean")
+    store.register(acc)
+    assert store.get("tg_test_01") is not None
+    assert len(store.list_accounts("telegram")) == 1
+
+    # Delivered → warming after first action
+    store.mark_action("tg_test_01", "delivered")
+    assert store.get("tg_test_01").state == "warming"
+    assert store.get("tg_test_01").actions_today == 1
+
+    # Flood wait → cooldown
+    store.mark_action("tg_test_01", "flood_wait")
+    assert store.get("tg_test_01").state == "cooldown"
+    assert store.get("tg_test_01").flood_wait_until is not None
+
+    # Available filter respects state
+    avail = store.available_for("telegram")
+    assert all(a.account_id != "tg_test_01" for a in avail)  # cooldown excludes
+
+    # 2 bans → burned
+    store.mark_action("tg_test_01", "banned")
+    store.mark_action("tg_test_01", "banned")
+    assert store.get("tg_test_01").state == "burned"
+    assert store.get("tg_test_01").strikes >= 2
+
+    # Save + reload roundtrip
+    store.save()
+    reload = FarmStateStore(state_path=state_path, log_path=log_path)
+    assert reload.get("tg_test_01").state == "burned"
+
+
+def test_30_tg_dm_plan_builder_utm_and_partner():
+    """tg_dm_blaster plan has deterministic source_tag + partner propagation + templated address."""
+    import tempfile as _tempfile
+
+    state_path = Path(_tempfile.mkdtemp(prefix="velvet_farm_")) / "state.json"
+    store = FarmStateStore(state_path=state_path, log_path=state_path.parent / "log.jsonl")
+    store.register(AccountSession(account_id="tg_42", platform="telegram", session_ref="x", state="clean"))
+
+    plan = asyncio.run(tg_dm_plan_run(store, "tg_42", "strict_boss", "ru", limit=5, partner_id=77))
+    assert len(plan) == 5
+    for row in plan:
+        assert "utm_source=tg_dm_tg_42_strict_boss" in row.prelander_url
+        assert "partner=77" in row.prelander_url
+        assert row.scene_slug == "strict_boss"
+        assert row.lang == "ru"
+
+    # Burned account returns empty plan
+    store.register(AccountSession(account_id="tg_99", platform="telegram", session_ref="x", state="burned"))
+    empty = asyncio.run(tg_dm_plan_run(store, "tg_99", "strict_boss", "ru", limit=5, partner_id=77))
+    assert empty == []
+
+
+def test_31_admin_userbot_endpoint_shape():
+    async def _run():
+        await init_db()
+        # Seed a single account into the live FarmStateStore so the endpoint returns something.
+        store = FarmStateStore()
+        store.register(AccountSession(account_id="pytest_tg_1", platform="telegram", session_ref="x"))
+        store.append_log(PostingLog(
+            ts_utc=datetime.now(timezone.utc).isoformat(),
+            account_id="pytest_tg_1", platform="telegram", action="dm_dry",
+            target="@nobody", source_tag="test", outcome="dry_run",
+        ))
+        store.save()
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp = await client.get("/api/admin/userbot", headers={"X-Admin-Key": "test_admin_key_777"})
+            assert resp.status_code == 200
+            data = resp.json()
+            assert "stats" in data and "accounts" in data and "recent_log" in data
+            assert any(a["account_id"] == "pytest_tg_1" for a in data["accounts"])
+            # auth
+            bad = await client.get("/api/admin/userbot", headers={"X-Admin-Key": "nope"})
+            assert bad.status_code == 401
 
     asyncio.run(_run())
 

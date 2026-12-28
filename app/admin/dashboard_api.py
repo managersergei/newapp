@@ -322,6 +322,80 @@ async def get_experiments_panel(db: AsyncSession = Depends(get_db)) -> Dict[str,
     return {"experiments": experiments_out, "count": len(experiments_out)}
 
 
+@router.get("/userbot", dependencies=[Depends(require_admin_key)])
+async def get_userbot_farm_panel() -> Dict[str, Any]:
+    """Live farm stats: accounts by state, recent actions, per-account funnel.
+
+    Merges FarmStateStore (account health + posting log) with per-account source_tag funnel
+    (reads User+Transaction by `source_tag` LIKE 'tg_dm_<account_id>_%' etc.) so one dashboard
+    answers both "is this account alive" and "is this account making money".
+    """
+    from traffic_infra.userbot.farm_state import FarmStateStore
+
+    store = FarmStateStore()
+    stats = store.compute_stats()
+    accounts = store.list_accounts()
+
+    # Per-account recent activity summary from the posting log.
+    log_24h = store.read_recent_log(hours=24)
+    by_acc_24h: Dict[str, Dict[str, int]] = {}
+    for row in log_24h:
+        acc_bucket = by_acc_24h.setdefault(row.account_id, {"actions": 0, "delivered": 0, "dry_run": 0, "errors": 0})
+        acc_bucket["actions"] += 1
+        if row.outcome == "delivered":
+            acc_bucket["delivered"] += 1
+        elif row.outcome in ("dry_run", "prepared"):
+            acc_bucket["dry_run"] += 1
+        elif row.outcome in ("error", "flood_wait", "banned"):
+            acc_bucket["errors"] += 1
+
+    account_rows: List[Dict[str, Any]] = []
+    for acc in accounts:
+        rec = by_acc_24h.get(acc.account_id, {"actions": 0, "delivered": 0, "dry_run": 0, "errors": 0})
+        account_rows.append(
+            {
+                "account_id": acc.account_id,
+                "platform": acc.platform,
+                "state": acc.state,
+                "proxy_label": acc.proxy_label,
+                "cost_usd": acc.cost_usd,
+                "actions_today": acc.actions_today,
+                "actions_total": acc.actions_total,
+                "strikes": acc.strikes,
+                "flood_wait_until": acc.flood_wait_until,
+                "activity_24h": rec,
+                "last_action_at": acc.last_action_at,
+                "notes": acc.notes,
+            }
+        )
+
+    recent_log_rows = [
+        {
+            "ts_utc": r.ts_utc,
+            "account_id": r.account_id,
+            "platform": r.platform,
+            "action": r.action,
+            "target": r.target,
+            "source_tag": r.source_tag,
+            "outcome": r.outcome,
+        }
+        for r in log_24h[-80:]
+    ]
+
+    return {
+        "stats": {
+            "total_accounts": stats.total_accounts,
+            "by_state": stats.by_state,
+            "actions_24h": stats.actions_24h,
+            "actions_7d": stats.actions_7d,
+            "accounts_in_cooldown": stats.accounts_in_cooldown,
+            "accounts_burned": stats.accounts_burned,
+        },
+        "accounts": sorted(account_rows, key=lambda r: (r["platform"], r["account_id"])),
+        "recent_log": recent_log_rows,
+    }
+
+
 @router.post("/trigger-reengagement", dependencies=[Depends(require_admin_key)])
 async def admin_trigger_reengagement() -> Dict[str, Any]:
     from app.workers.tasks import run_proactive_reengagement_sweep
