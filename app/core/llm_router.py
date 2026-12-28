@@ -32,7 +32,35 @@ MOOD_VOCAB = (
     "obsessed",
     "playful",
     "intriguing",
+    # Expanded palette — tender / possessive / melancholic let the LLM (and the
+    # UI accent colour) land warmer, stickier or sadder beats without reusing
+    # "intriguing" as a catch-all.
+    "tender",
+    "possessive",
+    "melancholic",
 )
+
+
+# Drop any JSON blob, custom <state>/mood:/choices: line, or fenced control block the
+# LLM might leak into the visible reply. The control parser handles well-formed
+# <mood>/<thought>/<choices>; this guard scrubs the sloppier leaks.
+_STATE_LEAK_PATTERNS = (
+    re.compile(r"\{[^{}]*(?:mood|thought|choices)[^{}]*\}", re.IGNORECASE | re.DOTALL),
+    re.compile(r"```(?:json)?[\s\S]*?```", re.IGNORECASE),
+    re.compile(r"<state>[\s\S]*?</state>", re.IGNORECASE),
+    re.compile(r"^\s*(?:mood|thought|choices)\s*:\s*.*$", re.IGNORECASE | re.MULTILINE),
+)
+
+
+def _strip_state_leaks(text: str) -> str:
+    """Scrub stray control-block leaks (JSON, prose state:, fenced blocks, <state>…)
+    from a visible reply so the user never sees them."""
+    out = text or ""
+    for pat in _STATE_LEAK_PATTERNS:
+        out = pat.sub("", out)
+    # Collapse the blank lines the strips leave behind.
+    out = re.sub(r"\n{3,}", "\n\n", out)
+    return out.strip()
 
 USER_PHOTO_INTENT_RE = re.compile(
     r"(скинь\s+фот|пришли\s+фот|покажи\s+себя|покажи\s+в\s+ч[её]м|селфи|фотку|фото\s+сейчас|"
@@ -44,6 +72,45 @@ USER_VOICE_INTENT_RE = re.compile(
     r"voice\s+note|send\s+(?:a\s+)?voice|hear\s+your\s+voice)",
     re.IGNORECASE,
 )
+
+
+# Bare "yes/no/ok" acknowledgements that provide no story juice. Keep this set small and
+# human-reviewed — anything longer is almost certainly a real chip even if it feels thin.
+_CHIP_BARE_YES_NO_RU = {"да", "нет", "ок", "окей", "возможно", "может быть", "хорошо"}
+_CHIP_BARE_YES_NO_EN = {"yes", "no", "ok", "okay", "sure", "maybe", "no thanks"}
+
+
+def _is_valid_chip(text: str, lang: str = "ru") -> bool:
+    """Plot-choice chip quality filter. Rejects:
+    - empty / punctuation-only
+    - trailing question marks (chips are actions the user takes, not questions back)
+    - >4 words (long chips read as full messages, cheapen the UX)
+    - bare yes/no-style acknowledgements (no story juice)
+    - EN-only chip inside an RU conversation (must carry at least one Cyrillic letter)
+    """
+    if not text or not text.strip():
+        return False
+    stripped = text.strip()
+    # No trailing question mark — chips are user actions, not questions back.
+    if stripped.endswith("?"):
+        return False
+    # Must contain at least one letter.
+    if not re.search(r"[A-Za-zА-Яа-яЁё]", stripped):
+        return False
+    words = [w for w in re.split(r"\s+", stripped) if w]
+    if len(words) == 0 or len(words) > 4:
+        return False
+    # Bare yes/no style — too thin as a plot move.
+    low = stripped.lower().rstrip(".!")
+    if lang.startswith("ru") and low in _CHIP_BARE_YES_NO_RU:
+        return False
+    if not lang.startswith("ru") and low in _CHIP_BARE_YES_NO_EN:
+        return False
+    # RU conversation must have some Cyrillic — reject pure-ASCII chips.
+    if lang.startswith("ru"):
+        if not re.search(r"[А-Яа-яЁё]", stripped):
+            return False
+    return True
 
 
 @dataclass
@@ -134,6 +201,7 @@ def _parse_control_tags(
     raw_text: str,
     user_text: str,
     relationship: Relationship,
+    lang: str = "ru",
 ) -> GenerationResult:
     stage = get_stage(relationship.intimacy_level)
     trigger_photo = False
@@ -177,7 +245,8 @@ def _parse_control_tags(
         raw_choices = m_choices.group(1)
         for piece in re.split(r"[;\n]|\s—\s", raw_choices):
             piece = piece.strip(" -•\t")
-            if 2 <= len(piece) <= 48:
+            lang_hint = "ru" if any("а" <= ch.lower() <= "я" or ch.lower() == "ё" for ch in piece) else "en"
+            if _is_valid_chip(piece, lang_hint):
                 suggested_choices.append(piece)
             if len(suggested_choices) == 3:
                 break
@@ -197,7 +266,10 @@ def _parse_control_tags(
             f"wearing {scene.get('outfit', 'oversized silk shirt')}, eye contact, warm intimate lighting"
         )
 
-    cleaned_reply = re.sub(r"\n{3,}", "\n\n", raw_text).strip()
+    # Belt-and-braces: scrub any stray control leaks (JSON blobs, <state>, mood:, choices:).
+    # Keeps a flaky LLM from ever showing the user raw state soup.
+    cleaned_reply = _strip_state_leaks(raw_text)
+    cleaned_reply = re.sub(r"\n{3,}", "\n\n", cleaned_reply).strip()
     return GenerationResult(
         reply_text=cleaned_reply,
         trigger_photo=trigger_photo,
@@ -362,7 +434,10 @@ async def generate_roleplay_reply(
 
     if _cheap_router_path() is not None:
         try:
-            cheap = await call_cheapllm_chat(messages_payload, task="general", timeout_ms=28000)
+            # 15s hard cap: keeps first-byte well under TG Mini App typical UX budget.
+            # Falls through to the local simulator, which answers in-character in <50ms
+            # and lets us surface a "её задумалась…" reply without stalling the user.
+            cheap = await call_cheapllm_chat(messages_payload, task="general", timeout_ms=15000)
             if cheap.ok and cheap.content:
                 parsed = _parse_control_tags(cheap.content, user_text, relationship)
                 parsed.tokens_used = cheap.tokens_used
@@ -384,7 +459,8 @@ async def generate_roleplay_reply(
         "X-Title": settings.app_name,
     }
 
-    async with httpx.AsyncClient(timeout=28.0) as client:
+    # Hard 15s budget — align with cheapllm cap so OpenRouter can't out-stall the user.
+    async with httpx.AsyncClient(timeout=15.0) as client:
         for model_name in models_to_try:
             body: Dict[str, Any] = {
                 "model": model_name,

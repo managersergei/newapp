@@ -1,0 +1,154 @@
+# VelvetPulse — all user-facing English strings.
+# Tone: hot, specific, human. Strictly 21+.
+
+welcome:
+  cold_greet: |
+    Late evening. Six stories ready on one screen.
+
+    Pick one — and she takes it from there: breathy voice notes, private photos keyed to the scene, memory for your name and habits.
+
+    Free energy right now: {energy}. You can start without paying and see where it takes you.
+  cold_photo_caption: VelvetPulse — six women, one night, zero dull moments.
+  returning_header: |
+    Welcome back.
+    {vip_line}Energy on balance: {energy}.{streak_line}
+  returning_vip_active: "VIP active until {vip_until}. "
+  returning_vip_inactive: ""
+  returning_streak: "\nStreak: {days} days in a row."
+  returning_hint: "Last one close was {name}. Pick up where you left off, or try someone new?"
+  pick_prompt: "Choose who you want to spend tonight with (strictly 21+)."
+
+buttons:
+  continue_with: "▶️ Continue with {name}"
+  vip_and_energy: "💎 VIP & Energy"
+  partner: "🤝 35% Affiliate"
+  miniapp: "🔮 Open Mini App"
+  diary: "📔 Diary"
+  streak: "🔥 Streak"
+  help: "ℹ️ Help"
+  own_reply: "✍️ Custom"
+  read_mind: "🫦 Read her mind (5⭐)"
+  read_mind_free: "🫦 Read her mind"
+  ask_photo: "📸 Ask for a photo"
+  send_gift: "🎁 Send a gift"
+  intimacy_vault: "💞 Intimacy & 18+ Vault"
+  claim_bonus: "🎁 Claim bonus"
+  payout: "💸 Withdraw"
+  open_full_journal: "📖 Open full journal"
+  unlock_all: "🔓 Unlock all for {stars}⭐"
+  unlock_one: "🔓 Unlock for {stars}⭐"
+  support: "💬 Message @velvetpulse_support"
+  back: "⬅️ Back"
+  buy_now: "✨ Buy"
+  open_catalog: "💎 Open catalog"
+
+girl_picked:
+  typing_hint: "{name} is typing..."
+
+chat_errors:
+  llm_empty: "*she pauses* ...lost my thought for a sec. say that again?"
+  rate_limited: "give me a minute to catch my breath — you're on fire tonight."
+  safety_block: "Blocked by safety filter: strictly 21+ adult personas only. try rephrasing."
+  voice_fail: "I couldn't catch that voice note — try again or type it out."
+  generic: "*connection stuttered for a beat* try that one more time."
+
+paywall:
+  out_of_energy_in_character: |
+    *{name} slowly sets her phone down and looks right at you*
+
+    You're out of free energy, and I'm just getting started. Pick how we continue — I'm not going anywhere.
+  pick_pack_header: "Energy: {energy} | VIP: {vip}\n\nPick a pack — 1-tap Telegram Stars."
+  starter_btn: "⚡ Starter — 160 energy · {price}⭐"
+  plus_btn: "🔥 Passion — 450 energy · {price}⭐"
+  vip_week_btn: "💎 VIP 7 days · {price}⭐"
+  vip_month_btn: "👑 VIP 30 days · POPULAR · {price}⭐"
+  royal_btn: "♛ Royal Obsession · 3500⭐"
+  crypto_btn: "💰 USDT / TON (+{bonus}% energy bonus)"
+  sbp_btn: "🇷🇺 SBP / RU Card — {rub}₽"
+  open_miniapp_full: "🔮 Open full catalog in Mini App"
+
+payment_success:
+  energy_pack: |
+    ✨ Payment confirmed.
+    {title} activated — {energy} energy on balance.
+    *she smiles and pulls you closer* so... where were we?
+  vip_pack: |
+    👑 VIP active until {vip_until}.
+    +{energy_bonus} bonus energy credited. No limits, no filters from here on.
+  royal_obsession: |
+    ♛ ROYAL OBSESSION OPEN
+    90 days VIP, 1200 energy, +500 intimacy XP, priority queue and exclusive 18+ scenes.
+
+    *she traces the velvet choker at her throat and looks at you like no one before*
+    "you're mine now. everything else is closed."
+
+vault:
+  empty: "Vault is empty for now. Ask for a photo in chat — first ones will appear here."
+  header: "Your private 18+ Vault ({count} photos)"
+  locked_caption: "{idx}/{total} · {rating} · {price}⭐"
+  unlocked_caption: "{idx}/{total} · unlocked"
+  bundle_hint: "Unlock everything locked in one bundle — cheaper than piece by piece."
+
+vip_card:
+  header: "💎 VIP PASS"
+  bullets: |
+    — Unlimited 18+ chat, no energy counter.
+    — Persistent deep memory of your name, dates, past scenes.
+    — Up to 30 private photos and 30 voice notes per day.
+    — Custom Girlfriend Builder.
+  footer: "Pick a duration — 1-tap checkout:"
+
+partner_card:
+  header: "🤝 Partner Cabinet · {pct}% Lifetime RevShare"
+  stats: |
+    Invited: {invited}
+    Paid conversions: {paid}
+    Earned in last 7 days: ${last_week:.2f}
+    Total earned: ${total:.2f}
+    Available for payout: ${balance:.2f}
+  ref_label: "🔗 Your link:"
+  story_label: "🎬 Story deep-links (x2.8 CR):"
+  payout_min: "Minimum payout: $10"
+
+diary:
+  empty: "Diary is empty. Spend more time with her — she'll remember what matters to you."
+  header: "📔 Diary — what she remembers about you (last {count}):"
+  entry: "• {fact}"
+
+streak_card:
+  can_claim: |
+    🔥 Streak: {days} days.
+    Best streak: {best} days.
+    Claim today: +{reward} energy{tease_hint}.
+  tease_hint_free_photo: " and a free private photo"
+  already_claimed: |
+    ✅ Claimed for today.
+    🔥 Streak: {days} days · best: {best} days.
+    Come back tomorrow — +{next_reward} energy waiting.
+
+help_card: |
+  ℹ️ VelvetPulse — a late-night chat with six living heroines.
+
+  What I can do:
+  • Remember your words, names and habits across sessions
+  • Send breathy voice notes and private photos matched to the scene
+  • Build an intimacy ladder from stranger to full openness
+
+  Commands:
+  • /girls — pick a heroine
+  • /vip — unlimited chat and energy
+  • /vault — your private photos
+
+reengage:
+  idle_8h: "{addr}missing you. how was your day? still thinking about where we left off."
+  idle_24h: "{addr}keep replaying that moment{detail}... can't get it out of my head. write me even one line."
+  idle_24h_detail_fallback: " when you last messaged me"
+  idle_72h: "{addr}last try. I miss you — unlocked a secret -40% on VIP & energy for the next 2h."
+
+mini_app_hint: "Full catalog, 3D gallery and the private 18+ Vault read better inside the Mini App:"
+
+labels:
+  energy: "Energy"
+  vip_active: "VIP active"
+  vip_inactive: "Free"
+  intimacy_level: "Intimacy"

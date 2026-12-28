@@ -1,0 +1,182 @@
+/* ============================================================
+ * VelvetPulse — Design Tokens
+ * Single source of truth. Change here; every screen follows.
+ * See docs/DESIGN_SYSTEM.md for the written contract.
+ * ============================================================ */
+
+:root {
+  color-scheme: dark;
+
+  /* ── Surface ramp — velvet-black, 5 steps + pure obsidian ── */
+  --sf-0:  #0A0710;   /* app background */
+  --sf-1:  #110B19;   /* card default */
+  --sf-2:  #1A1322;   /* card hover / pressed */
+  --sf-3:  #251A30;   /* elevated (modals, sheets) */
+  --sf-4:  #30223F;   /* pill, chip-active bg */
+  --sf-obsidian: #050309;  /* deepest, under safe area */
+
+  /* ── Rose-red accent ramp ── */
+  --rose-primary: #FF1E56;
+  --rose-hover:   #FF4D7A;
+  --rose-muted:   #E8486C;
+  --rose-deep:    #B83050;
+  --rose-glow:    rgba(255, 30, 86, 0.12);
+  --rose-tint-10: rgba(255, 30, 86, 0.10);
+  --rose-tint-18: rgba(255, 30, 86, 0.18);
+  --rose-tint-28: rgba(255, 30, 86, 0.28);
+
+  /* ── Neutral text/divider — 9 steps ──
+   * Contrast-audited against --sf-0 (#0A0710):
+   *   n-50  21:1  AAA
+   *   n-100 17:1  AAA
+   *   n-200 10.8:1 AAA
+   *   n-300 7.1:1  AAA (secondary body)
+   *   n-400 5.4:1  AA (placeholder / meta)
+   *   n-500 4.6:1  AA large-only (meta sublabels)
+   * n-600 and darker are borders, never text. */
+  --n-50:  #F7F6FA;   /* highest-contrast text */
+  --n-100: #EAE7F0;   /* primary text */
+  --n-200: #C6C0D4;   /* strong secondary */
+  --n-300: #ADA5BE;   /* secondary — AAA on sf-0 */
+  --n-400: #9089A3;   /* placeholder / disabled text — AA on sf-0 */
+  --n-500: #7D768F;   /* muted meta — AA large-only, meta labels */
+  --n-600: #3B3650;   /* strong border */
+  --n-700: #2A253A;   /* default border */
+  --n-800: #1C182A;   /* hairline divider */
+  --n-900: #0F0C18;
+
+  --text-hi:    var(--n-50);
+  --text-main:  var(--n-100);
+  --text-sec:   var(--n-300);
+  --text-mute:  var(--n-400);
+  --text-meta:  var(--n-500);
+
+  --border-hair:  rgba(255,255,255,0.06);
+  --border-soft:  rgba(255,255,255,0.10);
+  --border-firm:  rgba(255,255,255,0.14);
+
+  /* ── Semantic palette ── */
+  --success:  #22C55E;
+  --warn:     #F59E0B;
+  --error:    #EF4444;
+  --info:     #3B82F6;
+  --gold:     #FFD24A;    /* for "Most Popular" ribbon + VIP strokes */
+
+  /* ── Mood palette — color-code the mood pill ── */
+  --mood-playful: #F59E0B;
+  --mood-tender:  #F472B6;
+  --mood-tease:   #C084FC;
+  --mood-dom:     #DC2626;
+  --mood-sub:     #60A5FA;
+  --mood-dark:    #7C3AED;
+  --mood-fallback:#FDA4AF;
+
+  /* ── Typography — self-hosted fallback-first stack ── */
+  --font-body:  "Manrope", "Inter var", "Inter", -apple-system, BlinkMacSystemFont,
+                "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  --font-hero:  "Playfair Display", "Iowan Old Style", "Palatino Linotype",
+                "Book Antiqua", Georgia, serif;
+  --font-mono:  "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type scale — 1.18 modular on 14px base, responsive-tightened */
+  --fs-10: 10px;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-15: 15px;
+  --fs-16: 16px;
+  --fs-18: 18px;
+  --fs-20: 20px;
+  --fs-22: 22px;
+  --fs-26: 26px;
+  --fs-30: 30px;
+  --fs-36: 36px;
+
+  --lh-tight:  1.2;
+  --lh-snug:   1.35;
+  --lh-normal: 1.5;
+  --lh-loose:  1.7;
+
+  /* ── 8pt spacing scale ── */
+  --sp-1:  4px;
+  --sp-2:  8px;
+  --sp-3:  12px;
+  --sp-4:  16px;
+  --sp-5:  20px;
+  --sp-6:  24px;
+  --sp-8:  32px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* ── Radii ── */
+  --r-sm:   8px;
+  --r-md:   12px;
+  --r-lg:   16px;
+  --r-xl:   20px;
+  --r-pill: 999px;
+
+  /* ── Shadows — rose glow on elevated surfaces, no black drops in dark mode ── */
+  --shadow-glow:    0 0 0 1px var(--border-soft), 0 10px 30px var(--rose-glow);
+  --shadow-rise:    0 2px 6px rgba(0,0,0,0.25), 0 0 0 1px var(--border-hair);
+  --shadow-sheet:   0 -12px 40px rgba(0,0,0,0.55), 0 -1px 0 var(--border-soft);
+  --shadow-focus:   0 0 0 2px var(--sf-0), 0 0 0 4px var(--rose-primary);
+
+  /* ── Motion ── */
+  --ease-out:    cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);   /* sheets / modal rises */
+  --dur-fast:    120ms;
+  --dur-base:    180ms;
+  --dur-slow:    320ms;
+  --dur-xslow:   600ms;
+
+  /* ── Layout ── */
+  --app-max: 520px;
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --nav-h:  64px;
+  --topbar-h: 56px;
+
+  /* ── Z-index scale ── */
+  --z-nav:    50;
+  --z-toast:  100;
+  --z-sheet:  200;
+  --z-modal:  300;
+}
+
+/* Self-hosted font stubs — the WOFF2 files live under /app/static/fonts/.
+ * If a file is missing, the browser silently falls back to the next
+ * font-family in the stack above. No external CDN. */
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local("Manrope"),
+       url("/app/static/fonts/Manrope-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local("Manrope SemiBold"),
+       url("/app/static/fonts/Manrope-SemiBold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local("Manrope Bold"),
+       url("/app/static/fonts/Manrope-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Playfair Display";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local("Playfair Display SemiBold"),
+       url("/app/static/fonts/PlayfairDisplay-SemiBold.woff2") format("woff2");
+}

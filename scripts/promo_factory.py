@@ -215,11 +215,17 @@ async def generate_promo_pack(count: int = 3, lang: str = "all") -> List[Path]:
         tag_lang = script["lang"]
         persona = personas.get(slug) or next(iter(personas.values()))
         work_dir = PROMO_OUTPUT_DIR / f"build_{tag_lang}_{idx}_{slug}"
-        work_dir.mkdir(parents=True, exist_ok=True)
 
-        f1 = _draw_chat_frame(script, stage=1, out_png=work_dir / "stage1.png")
-        f2 = _draw_chat_frame(script, stage=2, out_png=work_dir / "stage2.png")
-        f3 = _draw_chat_frame(script, stage=3, out_png=work_dir / "stage3.png")
+        # Defensive: re-create the work_dir immediately before each frame write. If another concurrent
+        # pytest session (or an earlier aborted run that left a half-cleanup behind) races the save,
+        # mkdir(exist_ok=True) is a no-op; if the dir has been wiped mid-loop we re-materialize it.
+        def _frame(stage: int) -> Path:
+            work_dir.mkdir(parents=True, exist_ok=True)
+            return _draw_chat_frame(script, stage=stage, out_png=work_dir / f"stage{stage}.png")
+
+        f1 = _frame(1)
+        f2 = _frame(2)
+        f3 = _frame(3)
 
         voice_ogg = await synthesize_voice_note(persona, script["msg_her_2"])
         concat_txt = work_dir / "frames.txt"
@@ -261,6 +267,11 @@ async def generate_promo_pack(count: int = 3, lang: str = "all") -> List[Path]:
         await proc.communicate()
 
         poster_jpg = PROMO_OUTPUT_DIR / f"poster_{tag_lang}_{idx+1}_{script['scene_code']}.jpg"
+        # Defensive: a racing concurrent invocation may have wiped this build dir after our ffmpeg run.
+        # Regenerate the stage3 frame just-in-time so the poster render never fails.
+        if not f3.exists():
+            work_dir.mkdir(parents=True, exist_ok=True)
+            f3 = _draw_chat_frame(script, stage=3, out_png=work_dir / "stage3.png")
         with Image.open(f3) as im:
             im.convert("RGB").save(poster_jpg, format="JPEG", quality=92)
 

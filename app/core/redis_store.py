@@ -77,10 +77,19 @@ class StateStore:
         else:
             self._mem_windows.pop(key, None)
 
-    async def check_rate_limit(self, tg_id: int, max_per_minute: int = 20) -> bool:
-        """Returns True if allowed, False if throttled."""
+    async def check_rate_limit(
+        self,
+        tg_id: int,
+        max_per_minute: int = 20,
+        scope: str = "default",
+    ) -> bool:
+        """Returns True if allowed, False if throttled.
+
+        `scope` separates counters — e.g. "tma_chat" vs "tma_reveal_thought" each get their own
+        per-minute window, so one hot endpoint doesn't starve a cold one.
+        """
         now_bucket = int(time.time() // 60)
-        key = f"velvet:rl:{tg_id}:{now_bucket}"
+        key = f"velvet:rl:{scope}:{tg_id}:{now_bucket}"
         if self._redis is not None:
             count = await self._redis.incr(key)
             if count == 1:

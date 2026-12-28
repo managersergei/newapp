@@ -2,13 +2,33 @@
 <html lang="ru">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>VelvetPulse 21+ AI Companion</title>
-    <link rel="stylesheet" href="/app/styles.css" />
+    <!-- WCAG 1.4.4: do NOT block user-scalable; allow zoom up to 500%. -->
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0A0710" />
+    <meta name="description" content="VelvetPulse — 21+ AI companion inside Telegram." />
+    <title>VelvetPulse — 21+ AI Companion</title>
+
+    <link rel="preload" href="/app/design-tokens.css" as="style" />
+    <link rel="stylesheet" href="/app/design-tokens.css" />
+    <link rel="stylesheet" href="/app/app.css" />
+
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <a href="#main" class="sr-skip">Перейти к содержимому</a>
+    <div id="toast-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="alert-live" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+    <main id="main" tabindex="-1">
+      <div id="root">
+        <div class="app-shell" aria-busy="true" aria-label="Загрузка VelvetPulse">
+          <div class="skel" style="height:56px;margin-bottom:16px" aria-hidden="true"></div>
+          <div class="skel" style="height:360px;margin-bottom:16px" aria-hidden="true"></div>
+          <div class="skel" style="height:120px" aria-hidden="true"></div>
+          <span class="sr-only">Загрузка…</span>
+        </div>
+      </div>
+    </main>
     <script type="module" src="/app/app.js"></script>
   </body>
 </html>

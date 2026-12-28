@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.billing.catalog import ProductSpec, get_product
@@ -14,6 +15,10 @@ from app.core.intimacy import compute_level_for_xp
 from app.db.models import Relationship, Transaction, User, VaultMedia
 
 logger = logging.getLogger(__name__)
+
+# Sentry-alike alert prefix — grep production logs for money-flow anomalies that
+# would otherwise fail silently (unknown product code, cross-user vault settle, race).
+_FAIL_LOUD_TAG = "VELVETPULSE_PAYMENT_ALERT"
 
 
 class TripwireNotEligibleError(ValueError):
@@ -66,6 +71,18 @@ async def settle_paid_transaction(
     ).scalar_one_or_none()
     product = get_product(product_code)
     if product is None:
+        # Fail-loudly in production logs: webhook referenced a product that isn't in our
+        # catalog. Either catalog drift or forgery. ERROR-level so on-call sees it.
+        logger.error(
+            "%s unknown_product_code provider=%s external_tx_id=%s product_code=%r user_id=%s amount=%s currency=%s",
+            _FAIL_LOUD_TAG,
+            provider,
+            external_tx_id,
+            product_code,
+            user.id,
+            amount,
+            currency,
+        )
         raise ValueError(f"Unknown product_code: {product_code}")
 
     # Server-side defense-in-depth: one-shot welcome tripwire cannot be re-redeemed after first paid tx.
@@ -208,7 +225,35 @@ async def settle_paid_transaction(
         )
         db.add(tx)
 
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        # Concurrent-webhook race: another worker inserted a Transaction with the same
+        # external_tx_id (DB UNIQUE) between our SELECT and INSERT. Rollback drops the
+        # energy/VIP/vault mutations so no double-credit is applied.
+        await db.rollback()
+        winner = (
+            await db.execute(select(Transaction).where(Transaction.external_tx_id == external_tx_id))
+        ).scalar_one_or_none()
+        logger.warning(
+            "%s concurrent_settle_race external_tx_id=%s provider=%s user_id=%s err=%s",
+            _FAIL_LOUD_TAG,
+            external_tx_id,
+            provider,
+            user.id,
+            exc.__class__.__name__,
+        )
+        if winner is None:
+            raise
+        return SettlementOutcome(
+            already_processed=True,
+            transaction=winner,
+            product=product,
+            energy_added=0,
+            new_intimacy_level=relationship.intimacy_level if relationship else 1,
+            leveled_up=False,
+            unlocked_vault_id=winner.vault_media_id,
+        )
     await db.refresh(tx)
 
     return SettlementOutcome(

@@ -129,7 +129,18 @@ async def get_admin_dashboard_metrics(db: AsyncSession = Depends(get_db)) -> Dic
             "blocked_incidents": int(safety_blocks),
             "banned_users": int(banned_users),
         },
+        # New cockpit layout — the top-row overview carries revenue, users, and 24h deltas.
+        # Lazily imported to keep the legacy endpoint snappy on cold cache.
+        "overview": await _dash_metrics_overview_safe(db),
     }
+
+
+async def _dash_metrics_overview_safe(db: AsyncSession) -> Dict[str, Any]:
+    try:
+        from app.admin import metrics as _m
+        return await _m.compute_overview(db)
+    except Exception:
+        return {}
 
 
 @router.get("/cohorts", dependencies=[Depends(require_admin_key)])
@@ -404,9 +415,180 @@ async def admin_trigger_reengagement() -> Dict[str, Any]:
     return {"ok": True, "dispatched_pings": sent}
 
 
+# ---------------------------------------------------------------------------
+# Thin convenience endpoints that the operator dashboard (and QA suite) pull.
+# Each one wraps a compute_* helper in app/admin/metrics.py so the dashboard UI
+# and the tests both see the same stable JSON shapes.
+# ---------------------------------------------------------------------------
+@router.get("/funnel", dependencies=[Depends(require_admin_key)])
+async def get_funnel(db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    from app.admin.metrics import compute_funnel
+
+    return await compute_funnel(db)
+
+
+@router.get("/personas", dependencies=[Depends(require_admin_key)])
+async def get_persona_leaderboard(db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    from app.admin.metrics import compute_persona_leaderboard
+
+    return await compute_persona_leaderboard(db)
+
+
+@router.get("/payments", dependencies=[Depends(require_admin_key)])
+async def get_payments_feed(limit: int = 20, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    from app.admin.metrics import compute_payments_feed
+
+    return await compute_payments_feed(db, limit=max(1, min(100, limit)))
+
+
+@router.get("/chats", dependencies=[Depends(require_admin_key)])
+async def get_recent_chats(limit: int = 20, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    from app.admin.metrics import compute_recent_chats
+
+    return await compute_recent_chats(db, limit=max(1, min(100, limit)))
+
+
+@router.get("/chats/{relationship_id}", dependencies=[Depends(require_admin_key)])
+async def get_full_conversation(
+    relationship_id: int, limit: int = 50, db: AsyncSession = Depends(get_db)
+) -> Dict[str, Any]:
+    from app.admin.metrics import compute_full_conversation
+
+    return await compute_full_conversation(db, relationship_id=relationship_id, limit=max(1, min(500, limit)))
+
+
+@router.get("/safety", dependencies=[Depends(require_admin_key)])
+async def get_safety_feed(limit: int = 10, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    from app.admin.metrics import compute_safety_feed
+
+    return await compute_safety_feed(db, limit=max(1, min(50, limit)))
+
+
+@router.get("/alerts", dependencies=[Depends(require_admin_key)])
+async def get_alerts(db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    from app.admin.metrics import compute_alerts
+
+    return await compute_alerts(db)
+
+
 @router.post("/generate-promos", dependencies=[Depends(require_admin_key)])
 async def admin_generate_promos(lang: str = "all", count: int = 2) -> Dict[str, Any]:
     from scripts.promo_factory import generate_promo_pack
 
     videos = await generate_promo_pack(count=max(1, min(6, count)), lang=lang)
     return {"ok": True, "rendered_files": [str(v.name) for v in videos]}
+
+
+# ============================================================
+# Ops surfaces: events tail, errors tail, flags, promos, moderation, feedback.
+# All share the same X-Admin-Key / ?k= auth guard.
+# ============================================================
+
+from fastapi import Body  # noqa: E402
+
+from app.billing import promo as _promo  # noqa: E402
+from app.core import analytics as _analytics  # noqa: E402
+from app.core import errors as _errors  # noqa: E402
+from app.core import feedback as _feedback  # noqa: E402
+from app.core import flags as _flags  # noqa: E402
+from app.core import moderation as _moderation  # noqa: E402
+
+
+@router.get("/events", dependencies=[Depends(require_admin_key)])
+async def admin_events_tail(limit: int = 200, event: Optional[str] = None) -> Dict[str, Any]:
+    limit = max(1, min(1000, limit))
+    rows = _analytics.read_recent(limit=limit, event_filter=event)
+    return {
+        "known_events": sorted(_analytics.KNOWN_EVENTS),
+        "count": len(rows),
+        "rows": rows,
+        "by_event_24h": _analytics.summarise_by_event(window_hours=24),
+    }
+
+
+@router.get("/errors", dependencies=[Depends(require_admin_key)])
+async def admin_errors_tail(limit: int = 100) -> Dict[str, Any]:
+    rows = _errors.read_recent(limit=max(1, min(500, limit)))
+    return {"count": len(rows), "rows": rows}
+
+
+@router.get("/flags", dependencies=[Depends(require_admin_key)])
+async def admin_flags_list() -> Dict[str, Any]:
+    return {"flags": _flags.snapshot()}
+
+
+@router.post("/flags", dependencies=[Depends(require_admin_key)])
+async def admin_flags_set(
+    name: str = Body(...),
+    enabled: Optional[bool] = Body(None),
+) -> Dict[str, Any]:
+    try:
+        disk = _flags.set_override(name, enabled)
+    except KeyError as exc:
+        raise HTTPException(404, str(exc))
+    await _analytics.log_event("flag_toggled", flag=name, enabled=enabled)
+    return {"ok": True, "overrides": disk}
+
+
+@router.get("/promo", dependencies=[Depends(require_admin_key)])
+async def admin_promo_list() -> Dict[str, Any]:
+    codes = await _promo.list_codes()
+    return {"count": len(codes), "codes": codes}
+
+
+@router.post("/promo", dependencies=[Depends(require_admin_key)])
+async def admin_promo_create(
+    code: Optional[str] = Body(None),
+    kind: str = Body("energy"),
+    value: int = Body(...),
+    max_uses_total: Optional[int] = Body(None),
+    max_uses_per_user: int = Body(1),
+    expires_days: Optional[int] = Body(None),
+    note: str = Body(""),
+) -> Dict[str, Any]:
+    effective_code = code or _promo.generate_code()
+    try:
+        rec = await _promo.create_code(
+            code=effective_code,
+            kind=kind,
+            value=value,
+            max_uses_total=max_uses_total,
+            max_uses_per_user=max_uses_per_user,
+            expires_days=expires_days,
+            note=note,
+        )
+    except _promo.PromoError as exc:
+        raise HTTPException(400, str(exc))
+    return {"ok": True, "code": rec}
+
+
+@router.delete("/promo/{code}", dependencies=[Depends(require_admin_key)])
+async def admin_promo_delete(code: str) -> Dict[str, Any]:
+    ok = await _promo.delete_code(code)
+    if not ok:
+        raise HTTPException(404, "code not found")
+    return {"ok": True}
+
+
+@router.get("/moderation", dependencies=[Depends(require_admin_key)])
+async def admin_moderation_queue(limit: int = 100) -> Dict[str, Any]:
+    pending = _moderation.list_pending(limit=max(1, min(500, limit)))
+    return {"count": len(pending), "pending": pending}
+
+
+@router.post("/moderation/{entry_id}/resolve", dependencies=[Depends(require_admin_key)])
+async def admin_moderation_resolve(
+    entry_id: str,
+    action: str = Body("dismissed"),
+    note: str = Body(""),
+) -> Dict[str, Any]:
+    ok = await _moderation.resolve(entry_id, action=action, note=note)
+    if not ok:
+        raise HTTPException(404, "entry not found or already resolved")
+    return {"ok": True}
+
+
+@router.get("/feedback", dependencies=[Depends(require_admin_key)])
+async def admin_feedback_list(limit: int = 100) -> Dict[str, Any]:
+    rows = _feedback.read_recent(limit=max(1, min(500, limit)))
+    return {"count": len(rows), "rows": rows}

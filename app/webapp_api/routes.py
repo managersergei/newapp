@@ -3,6 +3,7 @@ from __future__ import annotations
 import hmac
 import hashlib
 import logging
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,9 +40,25 @@ from app.webapp_api.auth import get_current_webapp_user
 router = APIRouter(prefix="/api/tma", tags=["Telegram Mini App"])
 
 
-def _sign_media_token(vault_id: int, user_id: int, variant: str) -> str:
-    msg = f"{vault_id}:{user_id}:{variant}".encode("utf-8")
+def _sign_media_token(vault_id: int, user_id: int, variant: str, exp: Optional[int] = None) -> str:
+    """HMAC the exact tuple the client will present. When `exp` is given it is baked into
+    the signature so a client can't quietly extend validity by swapping only the exp field."""
+    if exp is None:
+        msg = f"{vault_id}:{user_id}:{variant}".encode("utf-8")
+    else:
+        msg = f"{vault_id}:{user_id}:{variant}:{int(exp)}".encode("utf-8")
     return hmac.new(settings.webhook_secret.encode("utf-8"), msg, hashlib.sha256).hexdigest()[:24]
+
+
+# 10-minute signed media URL lifespan — long enough for a user to pre-cache a page's worth
+# of Vault thumbnails and refresh, short enough that leaked URLs rot quickly.
+_MEDIA_URL_TTL_SECONDS = 600
+
+
+def _build_media_url(vault_id: int, user_id: int, variant: str) -> str:
+    exp = int(time.time()) + _MEDIA_URL_TTL_SECONDS
+    sig = _sign_media_token(vault_id, user_id, variant, exp)
+    return f"/api/tma/vault/media/{vault_id}?uid={user_id}&v={variant}&exp={exp}&sig={sig}"
 
 
 class SelectPersonaRequest(BaseModel):
@@ -366,7 +383,6 @@ async def tma_list_private_vault(
     out = []
     for vm in items:
         variant = "full" if vm.is_unlocked else "blur"
-        sig = _sign_media_token(vm.id, user.id, variant)
         out.append(
             {
                 "id": vm.id,
@@ -375,7 +391,7 @@ async def tma_list_private_vault(
                 "caption": vm.caption,
                 "is_unlocked": vm.is_unlocked,
                 "star_price": vm.star_price,
-                "image_url": f"/api/tma/vault/media/{vm.id}?uid={user.id}&v={variant}&sig={sig}",
+                "image_url": _build_media_url(vm.id, user.id, variant),
                 "created_at": vm.created_at.isoformat(),
             }
         )
@@ -388,9 +404,14 @@ async def tma_stream_vault_image(
     uid: int = Query(...),
     v: str = Query("blur"),
     sig: str = Query(...),
+    exp: int = Query(0),
     db: AsyncSession = Depends(get_db),
 ):
-    expected = _sign_media_token(vault_id, uid, v)
+    # Reject expired URLs so leaked links in referers/logs/clipboards cannot be replayed indefinitely.
+    # exp=0 falls through as "already expired" — legacy callers without exp get a 403.
+    if exp <= 0 or int(time.time()) > exp:
+        raise HTTPException(status_code=403, detail="Media URL expired")
+    expected = _sign_media_token(vault_id, uid, v, exp)
     if not hmac.compare_digest(expected, sig):
         raise HTTPException(status_code=403, detail="Invalid media signature")
 
@@ -530,7 +551,6 @@ async def tma_generate_new_vault_photo(
     ).scalar_one()
 
     variant = "full" if vm.is_unlocked else "blur"
-    sig = _sign_media_token(vm.id, user.id, variant)
     return {
         "ok": True,
         "item": {
@@ -541,7 +561,7 @@ async def tma_generate_new_vault_photo(
             "star_price": vm.star_price,
             "pose": pose_key or None,
             "outfit": outfit_key or None,
-            "image_url": f"/api/tma/vault/media/{vm.id}?uid={user.id}&v={variant}&sig={sig}",
+            "image_url": _build_media_url(vm.id, user.id, variant),
         },
         "collection": {
             "persona_slug": persona.slug,
@@ -558,6 +578,11 @@ async def tma_direct_chat(
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Allows seamless in-app chatting inside the Mini App alongside the Telegram bot chat."""
+    # Scoped rate limit — "tma_chat" counter is independent of payment/vault/mind-read so a flood
+    # in one surface can't starve the others. 20/min matches the bot-path ceiling for parity.
+    if not await state_store.check_rate_limit(user.tg_id, max_per_minute=20, scope="tma_chat"):
+        raise HTTPException(status_code=429, detail="Too many messages per minute — slow down for a moment.")
+
     verdict = await enforce_safety_or_ban(db, user.tg_id, req.message, surface="tma_chat", user=user)
     if not verdict.allowed:
         raise HTTPException(status_code=400, detail="Blocked by 21+ Hard Safety Guardrail.")
@@ -657,15 +682,16 @@ async def tma_direct_chat(
             await db.flush()
             vm.tg_paid_payload = encode_stars_payload("photo_unlock", user.id, vm.id)
             await db.commit()
-            variant = "full" if unlocked else "blurred"
-            sig = _sign_media_token(vm.id, user.id, variant)
+            # Keep "full"/"blur" in sync with /vault and /vault/media so one signature scheme reaches
+            # the verifier. Was "blurred" — that mismatch would 403 the image on the next tick.
+            variant = "full" if unlocked else "blur"
             photo_card = {
                 "id": vm.id,
                 "rating": vm.rating,
                 "caption": vm.caption,
                 "is_unlocked": vm.is_unlocked,
                 "star_price": vm.star_price,
-                "image_url": f"/api/tma/vault/media/{vm.id}?uid={user.id}&v={variant}&sig={sig}",
+                "image_url": _build_media_url(vm.id, user.id, variant),
             }
         except Exception as photo_exc:
             # Never fail the chat reply because photo render hiccuped — log and continue.
