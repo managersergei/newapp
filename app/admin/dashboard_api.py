@@ -64,19 +64,19 @@ async def get_admin_dashboard_metrics(db: AsyncSession = Depends(get_db)) -> Dic
     utm_rows = (
         await db.execute(
             select(
-                func.coalesce(User.source_tag, "organic"),
+                User.source_tag,
                 func.count(User.id),
                 func.coalesce(func.sum(User.total_stars_spent), 0),
                 func.coalesce(func.sum(User.total_usd_spent), 0.0),
             )
-            .group_by(func.coalesce(User.source_tag, "organic"))
+            .group_by(User.source_tag)
             .order_by(func.count(User.id).desc())
             .limit(20)
         )
     ).all()
     cohorts = [
         {
-            "source_tag": tag,
+            "source_tag": tag or "organic",
             "users": int(u_cnt),
             "stars_spent": int(stars_sum),
             "fiat_crypto_usd": round(float(usd_sum), 2),
