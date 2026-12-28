@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0a16">
+<title>Connectica Growth OS</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0b0a16;--panel:#151330;--panel-2:#1b1838;--line:#34306a;--text:#fff;--muted:#a9abc6;
+--accent:#ff5c7a;--violet:#7c6cff;--ok:#40d6be;--warn:#ffb040}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);
+color:var(--text);line-height:1.45;min-height:100vh;
+background-image:radial-gradient(circle at 95% -5%,rgba(124,108,255,.30),transparent 38%),
+radial-gradient(circle at -5% 55%,rgba(255,92,122,.14),transparent 36%);background-attachment:fixed}
+a{color:var(--violet)}
+.shell{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
+header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.logo{font-weight:800;letter-spacing:.3em;font-size:13px;color:var(--muted)}
+h1{font-size:26px;line-height:1.15;margin-top:4px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+label.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);
+text-transform:uppercase;letter-spacing:.06em}
+select,input[type=number],input[type=text],input[type=date],input[type=time],input[type=url]{
+background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;
+font-size:15px;min-width:96px;font-family:inherit}
+input[type=text].wide,input[type=url].wide{min-width:260px}
+textarea.block{width:100%;min-height:150px;background:var(--bg);color:var(--text);border:1px solid var(--line);
+border-radius:10px;padding:10px;font:13px/1.45 inherit;resize:vertical}
+label.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text);cursor:pointer}
+label.check input{width:18px;height:18px;accent-color:var(--accent)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font-weight:700;
+color:#fff;background:var(--accent)}
+button.ghost{background:var(--panel-2);border:1px solid var(--line);font-weight:600}
+button.small{padding:6px 10px;font-size:13px}
+button[disabled]{opacity:.55;cursor:wait}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--violet);
+outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.tile .num{font-size:32px;font-weight:800;line-height:1.1}
+.tile .lbl{color:var(--muted);font-size:13px;margin-top:4px}
+.notice{border:1px solid var(--warn);background:rgba(255,176,64,.10);color:#ffd9a0;border-radius:12px;
+padding:10px 14px;font-size:14px;margin-bottom:14px}
+.notice[hidden]{display:none}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tabs button{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-weight:700}
+.tabs button[aria-selected="true"]{background:var(--violet);border-color:var(--violet);color:#fff}
+.pane{display:none;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+.pane.on{display:block}
+.pane h2{font-size:19px;margin-bottom:4px}
+.pane p.hint{color:var(--muted);font-size:14px;margin-bottom:14px;max-width:820px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px}
+.status{font-size:14px;color:var(--muted);min-height:21px;margin-bottom:10px}
+.status.ok{color:var(--ok)}
+.status.bad{color:#ffb0bd}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;
+padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid rgba(52,48,106,.6);vertical-align:top;overflow-wrap:anywhere}
+td.nowrap{white-space:nowrap}
+.pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;
+border:1px solid var(--line);background:var(--panel-2);white-space:nowrap}
+.pill.live{border-color:var(--ok);color:var(--ok)}
+.pill.demo{border-color:var(--warn);color:var(--warn)}
+.pill.bad{border-color:#ff8fa3;color:#ffb0bd}
+.pill.muted{color:var(--muted)}
+details.box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:14px 0;background:var(--panel-2)}
+details.box summary{cursor:pointer;font-weight:700}
+details.box[open] summary{margin-bottom:12px}
+ul.report{list-style:none;font-size:14px;margin-bottom:12px;display:grid;gap:4px}
+ul.report li{color:var(--muted)}
+ul.report li b{color:var(--text);font-weight:600}
+.tile .sub{color:var(--muted);font-size:12px;margin-top:2px;min-height:17px}
+.section{margin-top:22px}
+.empty{color:var(--muted);font-size:14px;padding:18px 4px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.card{background:var(--panel-2);border:1px solid var(--line);border-radius:16px;padding:14px;
+display:flex;flex-direction:column;gap:10px}
+.card h3{font-size:16px;overflow-wrap:anywhere}
+.card .sub{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.card img{width:100%;border-radius:12px;display:block;background:#000}
+.card textarea{width:100%;min-height:150px;background:var(--bg);color:var(--text);border:1px solid var(--line);
+border-radius:10px;padding:10px;font:13px/1.45 inherit;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stories{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-bottom:16px}
+.sub-h{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:6px 0 8px}
+@media (max-width:820px){.stats{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}
+h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <div class="logo">CONNECTICA</div>
+      <h1>Connectica Growth OS</h1>
+    </div>
+    <div class="controls">
+      <label class="field">Город
+        <select id="city" aria-label="Город"></select>
+      </label>
+      <button class="ghost" id="refresh" type="button">Обновить данные</button>
+      <button class="ghost" id="set-key" type="button" hidden>Админ-ключ</button>
+    </div>
+  </header>
+
+  <div class="notice" id="notice-open" hidden>
+    Админ-ключ не задан: API пульта открыт для всех, кто видит этот адрес. Перед публикацией сервера
+    задайте собственный ADMIN_API_KEY в файле .env.
+  </div>
+  <div class="notice" id="notice-locked" hidden>
+    Сервер запущен в режиме production без собственного ADMIN_API_KEY, поэтому пульт заблокирован.
+    Задайте ключ в файле .env и перезапустите сервер.
+  </div>
+  <div class="notice" id="notice-sources" hidden>
+    Источники афиши не настроены, поэтому показывается демо-подборка форматов выходных. Добавьте каналы и
+    сайты площадок на вкладке «Источники» или события вручную на вкладке «Афиша и комнаты».
+  </div>
+  <div class="notice" id="notice-font" hidden>
+    Системный шрифт с кириллицей не найден: постеры будут отрисованы запасным шрифтом. Установите DejaVu Sans
+    или Arial.
+  </div>
+
+  <section class="stats" aria-label="Сводка">
+    <div class="tile"><div class="num" id="st-rooms">0</div><div class="lbl">Открытые комнаты</div>
+      <div class="sub" id="st-rooms-sub"></div></div>
+    <div class="tile"><div class="num" id="st-sources">0</div><div class="lbl">Источники афиши</div>
+      <div class="sub" id="st-sources-sub"></div></div>
+    <div class="tile"><div class="num" id="st-orgs">0</div><div class="lbl">Организаторы B2B</div>
+      <div class="sub" id="st-orgs-sub"></div></div>
+    <div class="tile"><div class="num" id="st-clicks">0</div><div class="lbl">Переходы в бота</div>
+      <div class="sub" id="st-clicks-sub"></div></div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Разделы пульта">
+    <button type="button" role="tab" id="tab-events" data-pane="pane-events" aria-selected="true">Афиша и комнаты</button>
+    <button type="button" role="tab" id="tab-sources" data-pane="pane-sources" aria-selected="false">Источники</button>
+    <button type="button" role="tab" id="tab-orgs" data-pane="pane-orgs" aria-selected="false">Организаторы B2B</button>
+    <button type="button" role="tab" id="tab-stories" data-pane="pane-stories" aria-selected="false">Сторис и контент</button>
+    <button type="button" role="tab" id="tab-leads" data-pane="pane-leads" aria-selected="false">Радар лидов</button>
+    <button type="button" role="tab" id="tab-packs" data-pane="pane-packs" aria-selected="false">Паки аккаунтов</button>
+    <button type="button" role="tab" id="tab-funnel" data-pane="pane-funnel" aria-selected="false">Воронка</button>
+  </nav>
+
+  <section class="pane on" id="pane-events" role="tabpanel" aria-labelledby="tab-events">
+    <h2>Афиша города и комнаты мэтчинга</h2>
+    <p class="hint">Сбор обходит каталоги и локальные источники города и открывает комнату для каждого
+      ближайшего события. Одно и то же событие из разных источников становится одной комнатой. Анонсы,
+      в разборе которых парсер не уверен, попадают в очередь «на проверке» и не публикуются без одобрения.
+      Пока реальных событий нет, показывается демо-подборка. Счётчик комнаты показывает только реальные
+      переходы.</p>
+    <div class="bar">
+      <label class="field">Не больше событий
+        <input id="harvest-limit" type="number" min="1" max="100" value="30">
+      </label>
+      <label class="check"><input id="harvest-live" type="checkbox" checked> Опрашивать источники</label>
+      <button id="btn-harvest" type="button">Собрать афишу</button>
+      <label class="field">Показать
+        <select id="events-filter" aria-label="Фильтр комнат">
+          <option value="">Все комнаты</option>
+          <option value="active">Опубликованные</option>
+          <option value="review">На проверке</option>
+          <option value="hidden">Скрытые</option>
+        </select>
+      </label>
+    </div>
+    <div class="status" id="status-events" role="status"></div>
+    <ul class="report" id="report-events"></ul>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Событие</th><th>Категория</th><th>Когда</th><th>Где</th><th>Источник</th>
+          <th>Статус</th><th>Идут</th><th>Действия</th></tr></thead>
+        <tbody id="rows-events"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty-events" hidden>Комнат пока нет. Нажмите «Собрать афишу».</div>
+
+    <details class="box" id="box-manual">
+      <summary>Добавить событие вручную</summary>
+      <form id="form-manual" class="bar">
+        <label class="field">Название <input id="m-title" type="text" class="wide" required maxlength="200"></label>
+        <label class="field">Дата <input id="m-date" type="date" required></label>
+        <label class="field">Время <input id="m-time" type="time"></label>
+        <label class="field">Площадка <input id="m-venue" type="text" class="wide" maxlength="200"></label>
+        <label class="field">Цена <input id="m-price" type="text" maxlength="80"></label>
+        <label class="field">Ссылка <input id="m-url" type="url" class="wide" maxlength="500" placeholder="https://"></label>
+        <label class="field">Категория <select id="m-category" aria-label="Категория"></select></label>
+        <label class="field">Организатор <input id="m-org" type="text" maxlength="120"></label>
+        <label class="field">Контакт <input id="m-contact" type="text" maxlength="160"></label>
+        <button type="submit" id="btn-manual">Открыть комнату</button>
+      </form>
+      <div class="status" id="status-manual" role="status"></div>
+    </details>
+
+    <details class="box" id="box-import">
+      <summary>Импорт таблицы событий (CSV)</summary>
+      <p class="hint">Первая строка — заголовки. Обязательные столбцы: title и date. Необязательные: time,
+        venue, price, url, category, organizer, contact. Разделитель — запятая или точка с запятой.</p>
+      <textarea class="block" id="import-csv" aria-label="Таблица CSV"
+        placeholder="title;date;time;venue;price;url"></textarea>
+      <div class="bar" style="margin-top:10px"><button type="button" id="btn-import">Импортировать</button></div>
+      <div class="status" id="status-import" role="status"></div>
+    </details>
+  </section>
+
+  <section class="pane" id="pane-sources" role="tabpanel" aria-labelledby="tab-sources">
+    <h2>Локальные источники афиши</h2>
+    <p class="hint">Источники задаются отдельно для каждого города: каналы и сайты клубов, баров, антикафе,
+      беговых клубов, галерей. Сохраняются только факты о событии и ссылка на первоисточник. Сайты
+      опрашиваются с учётом robots.txt. VK и Instagram подключаются через официальные API и работают только
+      с открытыми страницами организаций.</p>
+    <form id="form-source" class="bar">
+      <label class="field">Тип <select id="src-kind" aria-label="Тип источника"></select></label>
+      <label class="field">Адрес или имя <input id="src-target" type="text" class="wide" required maxlength="500"></label>
+      <label class="field">Название площадки <input id="src-label" type="text" maxlength="120"></label>
+      <button type="button" class="ghost" id="btn-src-preview">Проверить</button>
+      <button type="submit" id="btn-src-add">Добавить источник</button>
+    </form>
+    <div class="status" id="status-sources" role="status"></div>
+    <div id="src-hint" class="status"></div>
+    <div class="tablewrap" id="preview-wrap" hidden>
+      <div class="sub-h">Что даст источник (ничего не сохранено)</div>
+      <table>
+        <thead><tr><th>Событие</th><th>Когда</th><th>Где</th><th>Цена</th><th>Статус</th></tr></thead>
+        <tbody id="rows-preview"></tbody>
+      </table>
+    </div>
+    <div class="section">
+      <div class="sub-h">Источники города</div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Тип</th><th>Источник</th><th>Площадка</th><th>Последний запуск</th><th>Событий</th>
+            <th>Действия</th></tr></thead>
+          <tbody id="rows-sources"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empty-sources" hidden>Для этого города источники ещё не добавлены.</div>
+    </div>
+    <div class="section">
+      <div class="sub-h">История сбора</div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Время</th><th>Комнат</th><th>Режим</th><th>Отчёт по источникам</th></tr></thead>
+          <tbody id="rows-runs"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empty-runs" hidden>Сбор афиши для этого города ещё не запускался.</div>
+    </div>
+  </section>
+
+  <section class="pane" id="pane-orgs" role="tabpanel" aria-labelledby="tab-orgs">
+    <h2>Партнёрские комплекты для организаторов</h2>
+    <p class="hint">Для каждого события готовится постер 1080x1350 с QR-кодом комнаты и открытое предложение
+      о сотрудничестве от имени команды Connectica. Оценка числа гостей — рабочая гипотеза, а не измеренный
+      результат. Статус и заметки помогают вести переговоры.</p>
+    <div class="bar">
+      <label class="field">Сколько комплектов
+        <input id="orgs-limit" type="number" min="1" max="30" value="6">
+      </label>
+      <button id="btn-orgs" type="button">Собрать B2B-комплекты</button>
+    </div>
+    <div class="status" id="status-orgs" role="status"></div>
+    <div class="cards" id="cards-orgs"></div>
+    <div class="empty" id="empty-orgs" hidden>Комплектов пока нет. Нажмите «Собрать B2B-комплекты».</div>
+  </section>
+
+  <section class="pane" id="pane-stories" role="tabpanel" aria-labelledby="tab-stories">
+    <h2>Сторис-афиши и тексты для своих каналов</h2>
+    <p class="hint">Вертикальные афиши 1080x1920 и тексты постов для официальных каналов Connectica. Варианты
+      афиш отличаются цветовой темой и подходят для сравнения откликов. У каждой ссылки своя метка utm.</p>
+    <div class="bar">
+      <label class="field">Вариантов оформления
+        <select id="stories-variants" aria-label="Вариантов оформления"></select>
+      </label>
+      <button id="btn-stories" type="button">Отрисовать сторис</button>
+    </div>
+    <div class="status" id="status-stories" role="status"></div>
+    <div class="stories" id="cards-stories"></div>
+    <div class="empty" id="empty-stories" hidden>Сторис пока нет. Нажмите «Отрисовать сторис».</div>
+    <div class="section">
+      <div class="sub-h">Пост-дайджест для канала</div>
+      <textarea class="block" id="digest-text" readonly aria-label="Текст дайджеста"></textarea>
+      <div class="bar" style="margin-top:10px">
+        <button type="button" class="ghost" id="btn-digest-copy">Копировать дайджест</button>
+        <button type="button" class="ghost" id="btn-digest">Обновить тексты</button>
+      </div>
+      <div class="cards" id="cards-posts"></div>
+    </div>
+  </section>
+
+  <section class="pane" id="pane-leads" role="tabpanel" aria-labelledby="tab-leads">
+    <h2>Радар горячего интента: «не с кем пойти / второй билет / новенький в городе»</h2>
+    <p class="hint">Скан публичных площадок (Bluesky, Reddit, VK, Instagram Graph, Threads) + демо-пак из 10
+      реалистичных сигналов (8 целевых и 2 билетных перекупа — спам-фильтр отправляет их в 0 баллов).
+      Горячие лиды получают готовый комментарий без сырых ссылок и мягкий инвайт в ЛС через ник бота.</p>
+    <div class="bar">
+      <label class="field">Город
+        <select id="leads-city"></select>
+      </label>
+      <label class="field">Режим
+        <select id="leads-mode">
+          <option value="demo_or_live">Live если есть, иначе демо</option>
+          <option value="demo">Только демо (быстро)</option>
+          <option value="live">Только live (без демо)</option>
+        </select>
+      </label>
+      <button id="btn-leads-scan" type="button">Сканировать</button>
+      <button id="btn-leads-refresh" class="ghost" type="button">Загрузить сохранённые</button>
+    </div>
+    <div class="status" id="status-leads" role="status"></div>
+    <details class="box">
+      <summary>Ручная проверка комментария</summary>
+      <div class="bar">
+        <textarea id="leads-manual-text" class="block" placeholder="Вставь текст комментария, который хочешь проверить"></textarea>
+      </div>
+      <div class="bar">
+        <button id="btn-leads-classify" class="ghost" type="button">Проверить интент</button>
+        <span id="leads-manual-out" class="status"></span>
+      </div>
+    </details>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Score</th><th>Боль</th><th>Платформа</th><th>Автор</th><th>Текст</th><th>Комната</th><th>Публичный ответ</th><th>Инвайт в ЛС</th></tr></thead>
+        <tbody id="rows-leads"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty-leads" hidden>Лидов пока нет. Запусти скан, чтобы прошерстить площадки.</div>
+  </section>
+
+  <section class="pane" id="pane-packs" role="tabpanel" aria-labelledby="tab-packs">
+    <h2>Нативные паки под покупные/прогретые аккаунты</h2>
+    <p class="hint">Готовые связки (био, опенер под реальный ивент недели, безопасный хэндофф в Telegram без
+      прямых ссылок и уникальная 1080x1920 сторис-картинка) под 4 канала быстрого трафика: дейтинги, Авито
+      Досуг, городские ТГ-чаты и Threads/Shorts. Каждая картинка — свой dHash, чтобы сети ботов не словили
+      дедуп.</p>
+    <div class="bar">
+      <label class="field">Город
+        <select id="packs-city"></select>
+      </label>
+      <label class="field">Количество паков
+        <input id="packs-count" type="number" min="1" max="40" value="8">
+      </label>
+      <button id="btn-packs-generate" type="button">Собрать паки</button>
+      <button id="btn-packs-refresh" class="ghost" type="button">Загрузить сохранённые</button>
+    </div>
+    <div class="status" id="status-packs" role="status"></div>
+    <div class="cards" id="cards-packs"></div>
+    <div class="empty" id="empty-packs" hidden>Паков ещё нет. Нажми «Собрать паки».</div>
+  </section>
+
+  <section class="pane" id="pane-funnel" role="tabpanel" aria-labelledby="tab-funnel">
+    <h2>Воронка: от просмотра комнаты до регистрации в боте</h2>
+    <p class="hint">Просмотр — открытие преленда комнаты. Переход — уникальный посетитель, нажавший «Найти
+      компанию» (повторные нажатия не считаются). Регистрации появляются, когда бот сообщает о них обратно.
+      Метка org-qr — постеры организаторов, story — сторис-афиши, tg-channel — посты в канале, share — ссылки
+      от друзей.</p>
+    <div class="bar"><button id="btn-funnel" class="ghost" type="button">Обновить воронку</button></div>
+    <div class="status" id="status-funnel" role="status"></div>
+    <section class="stats" aria-label="Итоги воронки">
+      <div class="tile"><div class="num" id="fn-views">0</div><div class="lbl">Просмотры комнат</div></div>
+      <div class="tile"><div class="num" id="fn-clicks">0</div><div class="lbl">Переходы в бота</div></div>
+      <div class="tile"><div class="num" id="fn-cr">-</div><div class="lbl">Конверсия в переход</div></div>
+      <div class="tile"><div class="num" id="fn-reg">0</div><div class="lbl">Регистрации в боте</div>
+        <div class="sub" id="fn-reg-sub"></div></div>
+    </section>
+    <div class="grid2">
+      <div><div class="sub-h">По источникам</div>
+        <div class="tablewrap"><table><thead><tr><th>Источник</th><th>Просмотры</th><th>Переходы</th><th>CR</th>
+          <th>Регистрации</th></tr></thead><tbody id="rows-src"></tbody></table></div></div>
+      <div><div class="sub-h">По событиям</div>
+        <div class="tablewrap"><table><thead><tr><th>Событие</th><th>Просмотры</th><th>Переходы</th><th>CR</th>
+          </tr></thead><tbody id="rows-ev"></tbody></table></div></div>
+      <div><div class="sub-h">По цели</div>
+        <table><thead><tr><th>Цель</th><th>Переходы</th></tr></thead><tbody id="rows-goal"></tbody></table></div>
+      <div><div class="sub-h">Кто ищет</div>
+        <table><thead><tr><th>Кто</th><th>Переходы</th></tr></thead><tbody id="rows-gender"></tbody></table></div>
+    </div>
+    <div class="sub-h">Последние переходы</div>
+    <div class="tablewrap">
+      <table><thead><tr><th>Время</th><th>Комната</th><th>Источник</th><th>Кто</th><th>Цель</th></tr></thead>
+        <tbody id="rows-recent"></tbody></table>
+    </div>
+    <div class="empty" id="empty-funnel" hidden>Переходов пока нет.</div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY_STORAGE = 'connectica_admin_key';
+  var GENDER_LABELS = {f: 'Девушка', m: 'Парень', x: 'Не важно'};
+  var GOAL_LABELS = {pair: 'Пара 1-на-1', group: 'Компания 3-4 чел.'};
+  var STATUS_LABELS = {active: 'Опубликована', review: 'На проверке', hidden: 'Скрыта',
+    standby: 'В запасе: есть реальные события'};
+  var PARTNER_LABELS = {'new': 'Новый', contacted: 'Написали', replied: 'Ответил', agreed: 'Договорились',
+    live: 'Постер размещён', declined: 'Отказ'};
+  var RUN_LABELS = {ok: 'ответил', skipped: 'пропущен', failed: 'ошибка'};
+  var meta = {admin_auth_required: false, source_kinds: [], partner_statuses: []};
+
+  function $(id) { return document.getElementById(id); }
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      if (key === 'text') { node.textContent = attrs[key]; }
+      else if (key === 'cls') { node.className = attrs[key]; }
+      else { node.setAttribute(key, attrs[key]); }
+    });
+    (children || []).forEach(function (child) { if (child) { node.appendChild(child); } });
+    return node;
+  }
+
+  function clear(node) { while (node.firstChild) { node.removeChild(node.firstChild); } }
+
+  function setStatus(id, text, kind) {
+    var node = $(id);
+    node.textContent = text || '';
+    node.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function adminKey() {
+    try { return window.sessionStorage.getItem(KEY_STORAGE) || ''; } catch (e) { return ''; }
+  }
+
+  var keyRejectedAt = 0;
+
+  // Several requests start at once on load; the key is asked once for all of them.
+  function askAdminKey(usedKey) {
+    if (adminKey() && adminKey() !== usedKey) { return true; }
+    if (Date.now() - keyRejectedAt < 3000) { return false; }
+    var value = window.prompt('Введите ADMIN_API_KEY для доступа к пульту');
+    if (value === null) { keyRejectedAt = Date.now(); return false; }
+    try { window.sessionStorage.setItem(KEY_STORAGE, value.trim()); } catch (e) { return false; }
+    return true;
+  }
+
+  function api(path, options, retried) {
+    var opts = options || {};
+    var headers = {'Accept': 'application/json'};
+    if (opts.body) { headers['Content-Type'] = 'application/json'; }
+    var key = adminKey();
+    if (key) { headers['X-Admin-Key'] = key; }
+    return fetch(path, {method: opts.method || 'GET', headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined})
+      .then(function (response) {
+        if (response.status === 401 && !retried && askAdminKey(key)) { return api(path, options, true); }
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          if (!response.ok) {
+            var detail = data && data.detail ? data.detail : ('HTTP ' + response.status);
+            if (Array.isArray(detail)) {
+              detail = detail.map(function (item) { return item.msg || JSON.stringify(item); }).join('; ');
+            }
+            throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
+          }
+          return data;
+        });
+      });
+  }
+
+  function city() { return $('city').value; }
+  function cityQuery() { return 'city=' + encodeURIComponent(city()); }
+  function plural(n, one, few, many) {
+    var mod10 = n % 10, mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) { return one; }
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) { return few; }
+    return many;
+  }
+  function percent(rate) { return rate === null || rate === undefined ? '-' : (Math.round(rate * 1000) / 10) + '%'; }
+  function when(ts) { return ts ? new Date(ts * 1000).toLocaleString('ru-RU') : ''; }
+
+  function copyText(text, button) {
+    var done = function () {
+      var old = button.textContent;
+      button.textContent = 'Скопировано';
+      setTimeout(function () { button.textContent = old; }, 1400);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { window.prompt('Скопируйте текст', text); });
+    } else {
+      window.prompt('Скопируйте текст', text);
+    }
+  }
+
+  function withBusy(button, statusId, startText, work) {
+    button.disabled = true;
+    setStatus(statusId, startText);
+    return work().then(function (message) {
+      setStatus(statusId, message, 'ok');
+    }).catch(function (error) {
+      setStatus(statusId, 'Ошибка: ' + error.message, 'bad');
+    }).then(function () { button.disabled = false; });
+  }
+
+  function reportLine(item) {
+    var name = item.source_label || item.source;
+    if (item.label) { name += ' «' + item.label + '»'; }
+    else if (item.target) { name += ' ' + item.target; }
+    var text = RUN_LABELS[item.status] || item.status;
+    if (item.status === 'ok') { text += ', событий: ' + item.count; }
+    if (item.detail) { text += ' (' + item.detail + ')'; }
+    return el('li', {}, [el('b', {text: name + ': '}), document.createTextNode(text)]);
+  }
+
+  function renderReport(id, report) {
+    var list = $(id);
+    clear(list);
+    (report || []).forEach(function (item) { list.appendChild(reportLine(item)); });
+  }
+
+  function statusPill(ev) {
+    if (ev.status === 'active' && !ev.is_public) { return el('span', {cls: 'pill muted', text: 'Прошло'}); }
+    var cls = ev.status === 'active' ? 'pill live' : (ev.status === 'review' ? 'pill demo' : 'pill muted');
+    return el('span', {cls: cls, text: STATUS_LABELS[ev.status] || ev.status});
+  }
+
+  function eventAction(ev, label, status) {
+    var button = el('button', {type: 'button', cls: 'ghost small', text: label});
+    button.addEventListener('click', function () {
+      button.disabled = true;
+      api('/api/events/' + encodeURIComponent(ev.slug), {method: 'PATCH', body: {status: status}})
+        .then(function () { return Promise.all([loadEvents(), loadStats()]); })
+        .catch(function (error) { setStatus('status-events', 'Ошибка: ' + error.message, 'bad'); });
+    });
+    return button;
+  }
+
+  function renderEvents(events) {
+    var body = $('rows-events');
+    clear(body);
+    $('empty-events').hidden = events.length > 0;
+    events.forEach(function (ev) {
+      var title = ev.status === 'active'
+        ? el('a', {href: ev.room_path, target: '_blank', rel: 'noopener', text: ev.title})
+        : el('span', {text: ev.title});
+      var titleCell = [title];
+      if (ev.event_url) {
+        titleCell.push(document.createTextNode(' '));
+        titleCell.push(el('a', {href: ev.event_url, target: '_blank', rel: 'noopener nofollow', text: '(источник)'}));
+      }
+      var actions = [];
+      if (ev.status === 'review') { actions.push(eventAction(ev, 'Одобрить', 'active')); }
+      if (ev.status === 'hidden') { actions.push(eventAction(ev, 'Вернуть', 'active')); }
+      if (ev.status !== 'hidden') { actions.push(eventAction(ev, 'Скрыть', 'hidden')); }
+      if (ev.status === 'active') {
+        var copy = el('button', {type: 'button', cls: 'ghost small', text: 'Ссылка'});
+        copy.addEventListener('click', function () { copyText(ev.room_url, copy); });
+        actions.push(copy);
+      }
+      body.appendChild(el('tr', {}, [
+        el('td', {}, titleCell),
+        el('td', {cls: 'nowrap'}, [el('span', {cls: 'pill', text: ev.category_label})]),
+        el('td', {text: ev.starts_at_text || ''}),
+        el('td', {text: ev.venue || ''}),
+        el('td', {cls: 'nowrap'}, [el('span', {cls: 'pill ' + (ev.is_demo ? 'demo' : 'live'), text: ev.source_label})]),
+        el('td', {cls: 'nowrap'}, [statusPill(ev)]),
+        el('td', {cls: 'nowrap', text: String(ev.solo_match_count)}),
+        el('td', {}, [el('div', {cls: 'row'}, actions)])
+      ]));
+    });
+  }
+
+  function renderSources(items) {
+    var body = $('rows-sources');
+    clear(body);
+    $('empty-sources').hidden = items.length > 0;
+    items.forEach(function (src) {
+      var state;
+      if (!src.enabled) { state = el('span', {cls: 'pill muted', text: 'выключен'}); }
+      else if (src.missing_requirement) { state = el('span', {cls: 'pill demo', text: src.missing_requirement}); }
+      else if (!src.last_status) { state = el('span', {cls: 'pill muted', text: 'ещё не запускался'}); }
+      else {
+        state = el('span', {cls: 'pill ' + (src.last_status === 'ok' ? 'live' : (src.last_status === 'failed' ? 'bad' : 'demo')),
+          text: (RUN_LABELS[src.last_status] || src.last_status) + ', ' + when(src.last_run_at)});
+      }
+      var stateCell = [state];
+      if (src.last_detail) { stateCell.push(el('div', {cls: 'sub', text: src.last_detail})); }
+      var toggle = el('button', {type: 'button', cls: 'ghost small', text: src.enabled ? 'Выключить' : 'Включить'});
+      toggle.addEventListener('click', function () {
+        api('/api/sources/' + src.id, {method: 'PATCH', body: {enabled: !src.enabled}})
+          .then(function () { return Promise.all([loadSources(), loadStats()]); })
+          .catch(function (error) { setStatus('status-sources', 'Ошибка: ' + error.message, 'bad'); });
+      });
+      var remove = el('button', {type: 'button', cls: 'ghost small', text: 'Удалить'});
+      remove.addEventListener('click', function () {
+        if (!window.confirm('Удалить источник ' + src.target + '? Уже открытые комнаты останутся.')) { return; }
+        api('/api/sources/' + src.id, {method: 'DELETE'})
+          .then(function () { return Promise.all([loadSources(), loadStats()]); })
+          .catch(function (error) { setStatus('status-sources', 'Ошибка: ' + error.message, 'bad'); });
+      });
+      body.appendChild(el('tr', {}, [
+        el('td', {cls: 'nowrap', text: src.kind_label}),
+        el('td', {text: src.target}),
+        el('td', {text: src.label || ''}),
+        el('td', {}, stateCell),
+        el('td', {cls: 'nowrap', text: src.last_count === null || src.last_count === undefined ? '' : String(src.last_count)}),
+        el('td', {}, [el('div', {cls: 'row'}, [toggle, remove])])
+      ]));
+    });
+  }
+
+  function renderRuns(runs) {
+    var body = $('rows-runs');
+    clear(body);
+    $('empty-runs').hidden = runs.length > 0;
+    runs.forEach(function (run) {
+      var list = el('ul', {cls: 'report'});
+      run.report.forEach(function (item) { list.appendChild(reportLine(item)); });
+      body.appendChild(el('tr', {}, [
+        el('td', {cls: 'nowrap', text: when(run.finished_at)}),
+        el('td', {cls: 'nowrap', text: String(run.total_events)}),
+        el('td', {cls: 'nowrap'}, [el('span', {cls: 'pill ' + (run.used_fallback ? 'demo' : 'live'),
+          text: run.used_fallback ? 'демо-подборка' : 'реальные события'})]),
+        el('td', {}, [list])
+      ]));
+    });
+  }
+
+  function renderPreview(data) {
+    var body = $('rows-preview');
+    clear(body);
+    $('preview-wrap').hidden = false;
+    data.events.forEach(function (ev) {
+      var title = ev.event_url
+        ? el('a', {href: ev.event_url, target: '_blank', rel: 'noopener nofollow', text: ev.title})
+        : el('span', {text: ev.title});
+      body.appendChild(el('tr', {}, [
+        el('td', {}, [title]),
+        el('td', {text: ev.starts_at_text}),
+        el('td', {text: ev.venue}),
+        el('td', {text: ev.price_text}),
+        el('td', {cls: 'nowrap'}, [el('span', {cls: 'pill ' + (ev.status === 'active' ? 'live' : 'demo'),
+          text: ev.status === 'active' ? 'будет опубликовано' : 'пойдёт на проверку'})])
+      ]));
+    });
+    if (!data.events.length) {
+      body.appendChild(el('tr', {}, [el('td', {colspan: '5', cls: 'empty', text: 'Ближайших событий не найдено.'})]));
+    }
+  }
+
+  function renderOrganizers(items) {
+    var box = $('cards-orgs');
+    clear(box);
+    $('empty-orgs').hidden = items.length > 0;
+    items.forEach(function (org) {
+      var pitch = el('textarea', {readonly: 'readonly', 'aria-label': 'Текст предложения'});
+      pitch.value = org.b2b_pitch || '';
+      var copy = el('button', {type: 'button', cls: 'ghost small', text: 'Копировать питч'});
+      copy.addEventListener('click', function () { copyText(org.b2b_pitch || '', copy); });
+      var actions = [copy];
+      if (org.poster_url) { actions.push(el('a', {href: org.poster_url, download: '', text: 'Скачать постер'})); }
+      if (org.partner_link) {
+        actions.push(el('a', {href: org.partner_link, target: '_blank', rel: 'noopener', text: 'Комната'}));
+      }
+      var status = el('select', {'aria-label': 'Статус переговоров'});
+      (meta.partner_statuses || []).forEach(function (code) {
+        var option = el('option', {value: code, text: PARTNER_LABELS[code] || code});
+        if (code === org.status) { option.selected = true; }
+        status.appendChild(option);
+      });
+      var notes = el('input', {type: 'text', 'aria-label': 'Заметка', placeholder: 'Заметка', maxlength: '2000'});
+      notes.value = org.notes || '';
+      var save = el('button', {type: 'button', cls: 'ghost small', text: 'Сохранить'});
+      save.addEventListener('click', function () {
+        save.disabled = true;
+        api('/api/organizers/' + org.id, {method: 'PATCH', body: {status: status.value, notes: notes.value}})
+          .then(function () { save.textContent = 'Сохранено'; return loadStats(); })
+          .catch(function (error) { setStatus('status-orgs', 'Ошибка: ' + error.message, 'bad'); })
+          .then(function () { save.disabled = false; setTimeout(function () { save.textContent = 'Сохранить'; }, 1400); });
+      });
+      box.appendChild(el('article', {cls: 'card'}, [
+        org.poster_url ? el('a', {href: org.poster_url, target: '_blank', rel: 'noopener'}, [
+          el('img', {src: org.poster_url, alt: 'QR-постер: ' + org.organizer_name, loading: 'lazy'})]) : null,
+        el('h3', {text: org.organizer_name}),
+        el('div', {cls: 'sub', text: 'Контакт: ' + (org.contact_handle || 'не указан')}),
+        el('div', {cls: 'sub', text: 'Оценка гостей без компании: около ' + org.est_solo_guests + ' (гипотеза)'}),
+        pitch,
+        el('div', {cls: 'row'}, actions),
+        el('div', {cls: 'row'}, [status, notes, save])
+      ]));
+    });
+  }
+
+  function renderStories(items) {
+    var box = $('cards-stories');
+    clear(box);
+    $('empty-stories').hidden = items.length > 0;
+    items.forEach(function (story) {
+      var stamp = story.updated_at ? ('?v=' + story.updated_at) : ('?v=' + Date.now());
+      box.appendChild(el('article', {cls: 'card'}, [
+        el('a', {href: story.url, target: '_blank', rel: 'noopener'}, [
+          el('img', {src: story.url + stamp, alt: 'Сторис-афиша, тема ' + story.theme, loading: 'lazy'})]),
+        el('div', {cls: 'row'}, [
+          el('span', {cls: 'pill', text: story.city + ' / ' + story.theme}),
+          el('a', {href: story.url, download: '', text: 'Скачать'})
+        ])
+      ]));
+    });
+  }
+
+  function renderDigest(data) {
+    $('digest-text').value = data.text || '';
+    var box = $('cards-posts');
+    clear(box);
+    (data.event_posts || []).concat((data.partner_posts || []).map(function (post) {
+      return {title: 'Для площадки: ' + post.title, text: post.text};
+    })).forEach(function (post) {
+      var text = el('textarea', {readonly: 'readonly', 'aria-label': 'Текст поста'});
+      text.value = post.text;
+      var copy = el('button', {type: 'button', cls: 'ghost small', text: 'Копировать пост'});
+      copy.addEventListener('click', function () { copyText(post.text, copy); });
+      box.appendChild(el('article', {cls: 'card'}, [el('h3', {text: post.title}), text, el('div', {cls: 'row'}, [copy])]));
+    });
+  }
+
+  function fillRows(id, rows, cells) {
+    var body = $(id);
+    clear(body);
+    rows.forEach(function (row) {
+      body.appendChild(el('tr', {}, cells(row).map(function (text) {
+        return el('td', {text: String(text)});
+      })));
+    });
+  }
+
+  function renderFunnel(data) {
+    var totals = data.totals || {};
+    $('fn-views').textContent = totals.views || 0;
+    $('fn-clicks').textContent = totals.clicks || 0;
+    $('fn-cr').textContent = percent(totals.cr);
+    $('fn-reg').textContent = totals.registered || 0;
+    $('fn-reg-sub').textContent = 'мэтчей: ' + (totals.matched || 0) + ', визитов: ' + (totals.attended || 0);
+    fillRows('rows-src', data.by_source, function (r) {
+      return [r.utm_source, r.views, r.clicks, percent(r.cr), r.registered];
+    });
+    fillRows('rows-ev', data.by_event, function (r) { return [r.title, r.views, r.clicks, percent(r.cr)]; });
+    fillRows('rows-goal', data.by_goal, function (r) { return [GOAL_LABELS[r.goal_choice] || r.goal_choice, r.clicks]; });
+    fillRows('rows-gender', data.by_gender, function (r) {
+      return [GENDER_LABELS[r.gender_choice] || r.gender_choice, r.clicks];
+    });
+    fillRows('rows-recent', data.recent, function (r) {
+      return [when(r.created_at), r.event_slug, r.utm_source,
+        GENDER_LABELS[r.gender_choice] || r.gender_choice, GOAL_LABELS[r.goal_choice] || r.goal_choice];
+    });
+    $('empty-funnel').hidden = data.recent.length > 0;
+  }
+
+  function loadStats() {
+    return api('/api/stats').then(function (stats) {
+      $('st-rooms').textContent = stats.rooms_public;
+      $('st-rooms-sub').textContent = (stats.rooms_demo ? 'из них демо: ' + stats.rooms_demo + '. ' : '') +
+        (stats.rooms_review ? 'на проверке: ' + stats.rooms_review : '');
+      $('st-sources').textContent = stats.sources_enabled;
+      $('st-sources-sub').textContent = stats.sources_failing ? 'с ошибкой: ' + stats.sources_failing : '';
+      $('st-orgs').textContent = stats.b2b_organizers;
+      $('st-orgs-sub').textContent = stats.b2b_live ? 'договорились: ' + stats.b2b_live : '';
+      $('st-clicks').textContent = stats.joins;
+      $('st-clicks-sub').textContent = 'просмотров: ' + stats.views + ', CR ' + percent(stats.cr);
+      var live = meta.live_sources || {};
+      $('notice-sources').hidden = Boolean(live.kudago || live.timepad || stats.sources_enabled || stats.rooms_real);
+    });
+  }
+
+  function loadEvents() {
+    var filter = $('events-filter').value;
+    return api('/api/events?' + cityQuery() + (filter ? '&status=' + filter : ''))
+      .then(function (d) { renderEvents(d.events); });
+  }
+  function loadSources() {
+    return Promise.all([
+      api('/api/sources?' + cityQuery()).then(function (d) { renderSources(d.sources); }),
+      api('/api/harvest/runs?' + cityQuery()).then(function (d) { renderRuns(d.runs); })
+    ]);
+  }
+  function loadOrganizers() {
+    return api('/api/organizers?' + cityQuery()).then(function (d) { renderOrganizers(d.organizers); });
+  }
+  function loadStories() {
+    return api('/api/creatives').then(function (all) {
+      renderStories(all.stories.filter(function (s) { return s.city === city(); }));
+    });
+  }
+  function loadDigest() { return api('/api/content/digest?' + cityQuery()).then(renderDigest); }
+  function loadFunnel() { return api('/api/funnel').then(renderFunnel); }
+
+  function loadLeads() {
+    return api('/api/leads').then(function (data) {
+      renderLeads(data.leads, data.hot_threshold);
+    });
+  }
+  function loadPacks() {
+    return api('/api/packs').then(function (data) {
+      renderPacks(data.packs);
+    });
+  }
+
+  function loadAll() {
+    return Promise.all([loadStats(), loadEvents(), loadSources(), loadOrganizers(), loadStories(), loadDigest(),
+      loadLeads(), loadPacks(), loadFunnel()])
+      .catch(function (error) { setStatus('status-events', 'Ошибка: ' + error.message, 'bad'); });
+  }
+
+  function renderLeads(leads, hotThreshold) {
+    var tbody = $('rows-leads');
+    clear(tbody);
+    leads = leads || [];
+    $('empty-leads').hidden = leads.length > 0;
+    leads.forEach(function (lead) {
+      var row = el('tr', {});
+      var pill = el('span', {cls: 'pill ' + (lead.intent_score >= (hotThreshold || 75) ? 'live' : 'muted'),
+        text: String(lead.intent_score)});
+      row.appendChild(el('td', {cls: 'nowrap'}, [pill]));
+      row.appendChild(el('td', {text: lead.pain_label || lead.pain_type || ''}));
+      row.appendChild(el('td', {text: lead.platform || ''}));
+      row.appendChild(el('td', {text: (lead.author_name ? lead.author_name + ' / ' : '') + (lead.author_handle || '')}));
+      row.appendChild(el('td', {text: (lead.raw_text || '').slice(0, 220)}));
+      var roomCell = el('td', {});
+      if (lead.matched_event_slug) {
+        roomCell.appendChild(el('a', {href: '/e/' + lead.matched_event_slug,
+          text: lead.matched_event_title || lead.matched_event_slug, target: '_blank', rel: 'noopener'}));
+      } else { roomCell.textContent = '-'; }
+      row.appendChild(roomCell);
+      row.appendChild(el('td', {text: lead.draft_public_reply || ''}));
+      row.appendChild(el('td', {text: lead.draft_dm_invite || ''}));
+      tbody.appendChild(row);
+    });
+  }
+
+  function renderPacks(packs) {
+    var wrap = $('cards-packs');
+    clear(wrap);
+    packs = packs || [];
+    $('empty-packs').hidden = packs.length > 0;
+    packs.forEach(function (pack) {
+      var card = el('div', {cls: 'card'});
+      card.appendChild(el('div', {cls: 'sub-h', text: pack.channel_label || pack.channel}));
+      card.appendChild(el('div', {text: 'Персона: ' + (pack.persona_gender === 'f' ? 'Девушка' : 'Парень') +
+        ' | Комната: ' + (pack.event_slug || '-')}));
+      card.appendChild(el('div', {cls: 'sub', text: 'dHash: ' + (pack.phash_hex || '-')}));
+      if (pack.creative_url) {
+        card.appendChild(el('img', {src: pack.creative_url, alt: 'Сторис-креатив',
+          style: 'max-width:160px;border-radius:12px;align-self:flex-start'}));
+      }
+      var bio = el('details', {});
+      bio.appendChild(el('summary', {text: 'Био для профиля'}));
+      bio.appendChild(el('div', {text: pack.profile_bio || ''}));
+      card.appendChild(bio);
+      var opener = el('details', {});
+      opener.appendChild(el('summary', {text: 'Опенер первого сообщения'}));
+      opener.appendChild(el('div', {text: pack.opener_script || ''}));
+      card.appendChild(opener);
+      var handoff = el('details', {});
+      handoff.appendChild(el('summary', {text: 'Хэндофф в Telegram'}));
+      handoff.appendChild(el('div', {text: pack.handoff_script || ''}));
+      card.appendChild(handoff);
+      wrap.appendChild(card);
+    });
+  }
+
+  function initTabs() {
+    var tabs = document.querySelectorAll('.tabs button');
+    Array.prototype.forEach.call(tabs, function (tab) {
+      tab.addEventListener('click', function () {
+        Array.prototype.forEach.call(tabs, function (other) {
+          var active = other === tab;
+          other.setAttribute('aria-selected', active ? 'true' : 'false');
+          $(other.getAttribute('data-pane')).className = 'pane' + (active ? ' on' : '');
+        });
+      });
+    });
+  }
+
+  function sourceBody() {
+    return {city: city(), kind: $('src-kind').value, target: $('src-target').value.trim(),
+      label: $('src-label').value.trim()};
+  }
+
+  function updateSourceHint() {
+    var kind = (meta.source_kinds || []).filter(function (k) { return k.kind === $('src-kind').value; })[0];
+    if (!kind) { return; }
+    $('src-target').setAttribute('placeholder', kind.hint);
+    setStatus('src-hint', kind.missing_requirement
+      ? 'Для этого типа нужен ключ в .env: ' + kind.requires + '. Источник можно добавить заранее.'
+      : kind.hint, kind.missing_requirement ? 'bad' : '');
+  }
+
+  function initActions() {
+    $('btn-harvest').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-events', 'Собираем афишу...', function () {
+        return api('/api/events/harvest', {method: 'POST', body: {
+          city: city(),
+          limit: Number($('harvest-limit').value) || 30,
+          allow_network: $('harvest-live').checked
+        }}).then(function (data) {
+          renderReport('report-events', data.source_report);
+          return Promise.all([loadEvents(), loadStats(), loadSources(), loadDigest()]).then(function () {
+            var stats = data.stats || {};
+            var parts = ['Готово: комнат ' + data.count + '.'];
+            parts.push(data.live ? 'В городе есть реальные события.'
+              : 'Реальных событий нет, показана демо-подборка выходных.');
+            if (stats['new']) { parts.push('Новых: ' + stats['new'] + '.'); }
+            if (stats.review) { parts.push('На проверке: ' + stats.review + '.'); }
+            if (stats.duplicates) { parts.push('Повторов из других источников: ' + stats.duplicates + '.'); }
+            return parts.join(' ');
+          });
+        });
+      });
+    });
+    $('events-filter').addEventListener('change', function () {
+      loadEvents().catch(function (error) { setStatus('status-events', 'Ошибка: ' + error.message, 'bad'); });
+    });
+    $('form-manual').addEventListener('submit', function (event) {
+      event.preventDefault();
+      withBusy($('btn-manual'), 'status-manual', 'Открываем комнату...', function () {
+        return api('/api/events/manual', {method: 'POST', body: {
+          city: city(), title: $('m-title').value.trim(), date: $('m-date').value, time: $('m-time').value,
+          venue: $('m-venue').value.trim(), price_text: $('m-price').value.trim(), event_url: $('m-url').value.trim(),
+          category: $('m-category').value, organizer_name: $('m-org').value.trim(),
+          organizer_contact: $('m-contact').value.trim()
+        }}).then(function (data) {
+          $('form-manual').reset();
+          return Promise.all([loadEvents(), loadStats(), loadDigest()]).then(function () {
+            if (data.outcome === 'exists') {
+              return 'Такое событие уже опубликовано из источника, комната: ' + data.event.title;
+            }
+            return 'Комната открыта: ' + data.event.title;
+          });
+        });
+      });
+    });
+    $('btn-import').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-import', 'Импортируем...', function () {
+        return api('/api/events/import', {method: 'POST', body: {city: city(), csv: $('import-csv').value}})
+          .then(function (data) {
+            return Promise.all([loadEvents(), loadStats(), loadDigest()]).then(function () {
+              var errors = (data.errors || []).map(function (e) { return 'строка ' + e.row + ': ' + e.error; });
+              return 'Импортировано комнат: ' + data.count + '.' + (errors.length ? ' Пропущено: ' + errors.join('; ') : '');
+            });
+          });
+      });
+    });
+    $('src-kind').addEventListener('change', updateSourceHint);
+    $('btn-src-preview').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-sources', 'Проверяем источник...', function () {
+        return api('/api/sources/preview', {method: 'POST', body: sourceBody()}).then(function (data) {
+          renderPreview(data);
+          var report = data.report;
+          if (report.status !== 'ok') { throw new Error(report.detail || 'источник не ответил'); }
+          return 'Источник ответил, ближайших событий: ' + data.count + '.';
+        });
+      });
+    });
+    $('form-source').addEventListener('submit', function (event) {
+      event.preventDefault();
+      withBusy($('btn-src-add'), 'status-sources', 'Сохраняем источник...', function () {
+        return api('/api/sources', {method: 'POST', body: sourceBody()}).then(function (data) {
+          $('src-target').value = '';
+          $('src-label').value = '';
+          return Promise.all([loadSources(), loadStats()]).then(function () {
+            return 'Источник добавлен: ' + data.source.target + '. Он будет опрошен при следующем сборе афиши.';
+          });
+        });
+      });
+    });
+    $('btn-orgs').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-orgs', 'Рисуем постеры и готовим питчи...', function () {
+        return api('/api/organizers/generate', {method: 'POST', body: {
+          city: city(), limit: Number($('orgs-limit').value) || 6
+        }}).then(function (data) {
+          return Promise.all([loadOrganizers(), loadEvents(), loadStats()]).then(function () {
+            return 'Готово: ' + data.count + ' ' + plural(data.count, 'комплект', 'комплекта', 'комплектов') +
+              ' с QR-постерами.';
+          });
+        });
+      });
+    });
+    $('btn-stories').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-stories', 'Рисуем сторис-афиши...', function () {
+        return api('/api/creatives/generate', {method: 'POST', body: {
+          city: city(), variants: Number($('stories-variants').value) || 1
+        }}).then(function (data) {
+          return loadStories().then(function () {
+            return 'Готово: ' + data.count + ' ' + plural(data.count, 'афиша', 'афиши', 'афиш') + ' 1080x1920.';
+          });
+        });
+      });
+    });
+    $('btn-digest').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-stories', 'Обновляем тексты...', function () {
+        return loadDigest().then(function () { return 'Тексты обновлены.'; });
+      });
+    });
+    $('btn-digest-copy').addEventListener('click', function () { copyText($('digest-text').value, this); });
+    $('btn-funnel').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-funnel', 'Обновляем...', function () {
+        return Promise.all([loadFunnel(), loadStats()]).then(function () { return 'Данные обновлены.'; });
+      });
+    });
+    $('btn-leads-scan').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-leads', 'Сканируем площадки...', function () {
+        return api('/api/leads/scan', {method: 'POST', body: {
+          city: $('leads-city').value, mode: $('leads-mode').value
+        }}).then(function (data) {
+          renderLeads(data.leads, data.hot_threshold);
+          return 'Найдено лидов: ' + data.count + ', из них горячих (score>=' + data.hot_threshold +
+            '): ' + data.hot + '.';
+        });
+      });
+    });
+    $('btn-leads-refresh').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-leads', 'Загружаем сохранённые лиды...', function () {
+        return loadLeads().then(function () { return 'Сохранённые лиды обновлены.'; });
+      });
+    });
+    $('btn-leads-classify').addEventListener('click', function () {
+      var text = $('leads-manual-text').value;
+      if (!text.trim()) { setStatus('leads-manual-out', 'Вставь текст комментария', 'bad'); return; }
+      api('/api/leads/classify', {method: 'POST', body: {text: text, city: $('leads-city').value}})
+        .then(function (data) {
+          setStatus('leads-manual-out',
+            'Score ' + data.intent_score + ' / ' + (data.pain_type || '-') +
+            (data.matched_category ? ' / ' + data.matched_category : '') +
+            (data.is_spam ? ' (спам-фильтр)' : ''),
+            data.intent_score >= 75 ? 'ok' : (data.is_spam ? 'bad' : ''));
+        })
+        .catch(function (error) { setStatus('leads-manual-out', 'Ошибка: ' + error.message, 'bad'); });
+    });
+    $('btn-packs-generate').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-packs', 'Готовим паки для покупных аккаунтов...', function () {
+        return api('/api/packs/generate', {method: 'POST', body: {
+          city: $('packs-city').value, count: Number($('packs-count').value) || 8
+        }}).then(function (data) {
+          renderPacks(data.packs);
+          return 'Готово: ' + data.count + ' ' + plural(data.count, 'пак', 'пака', 'паков') +
+            ' на ' + (data.channels || []).length + ' каналов.';
+        });
+      });
+    });
+    $('btn-packs-refresh').addEventListener('click', function () {
+      var button = this;
+      withBusy(button, 'status-packs', 'Загружаем сохранённые паки...', function () {
+        return loadPacks().then(function () { return 'Сохранённые паки обновлены.'; });
+      });
+    });
+    $('refresh').addEventListener('click', loadAll);
+    $('city').addEventListener('change', function () {
+      $('preview-wrap').hidden = true;
+      var leadsCity = $('leads-city');
+      if (leadsCity) { leadsCity.value = city(); }
+      var packsCity = $('packs-city');
+      if (packsCity) { packsCity.value = city(); }
+      loadAll();
+    });
+    $('set-key').addEventListener('click', function () { if (askAdminKey()) { loadAll(); } });
+  }
+
+  function init() {
+    initTabs();
+    initActions();
+    fetch('/api/meta', {headers: {'Accept': 'application/json'}})
+      .then(function (response) { return response.json(); })
+      .then(function (data) {
+        meta = data;
+        var select = $('city');
+        var leadsCity = $('leads-city');
+        var packsCity = $('packs-city');
+        data.cities.forEach(function (item) {
+          var option = el('option', {value: item.code, text: item.name});
+          if (item.code === data.default_city) { option.selected = true; }
+          select.appendChild(option);
+          if (leadsCity) {
+            var o2 = el('option', {value: item.code, text: item.name});
+            if (item.code === data.default_city) { o2.selected = true; }
+            leadsCity.appendChild(o2);
+          }
+          if (packsCity) {
+            var o3 = el('option', {value: item.code, text: item.name});
+            if (item.code === data.default_city) { o3.selected = true; }
+            packsCity.appendChild(o3);
+          }
+        });
+        var variants = $('stories-variants');
+        data.story_themes.forEach(function (_, index) {
+          variants.appendChild(el('option', {value: String(index + 1), text: String(index + 1)}));
+        });
+        var kinds = $('src-kind');
+        data.source_kinds.forEach(function (kind) {
+          kinds.appendChild(el('option', {value: kind.kind, text: kind.label}));
+        });
+        var categories = $('m-category');
+        categories.appendChild(el('option', {value: '', text: 'Определить автоматически'}));
+        data.categories.forEach(function (item) {
+          categories.appendChild(el('option', {value: item.code, text: item.label}));
+        });
+        updateSourceHint();
+        $('notice-open').hidden = data.admin_auth_required;
+        $('notice-locked').hidden = !(data.admin_auth_required && !data.admin_key_configured);
+        $('notice-font').hidden = data.cyrillic_font_available;
+        $('set-key').hidden = !data.admin_key_configured;
+        if (data.admin_auth_required && !data.admin_key_configured) { return null; }
+        return loadAll();
+      })
+      .catch(function (error) { setStatus('status-events', 'Ошибка загрузки: ' + error.message, 'bad'); });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

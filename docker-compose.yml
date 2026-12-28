@@ -1,0 +1,12 @@
+services:
+  connectica-growth:
+    build: .
+    container_name: connectica-traffic-engine
+    ports:
+      - "8099:8099"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
