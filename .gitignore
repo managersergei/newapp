@@ -10,3 +10,7 @@ data/*.db-wal
 data/*.db-shm
 data/media/*
 .env.local
+
+# Leased third-party session blobs — never commit
+data/leased_30_proj2/
+data/farm_sessions/

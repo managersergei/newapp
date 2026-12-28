@@ -11,10 +11,11 @@ from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pathlib import Path
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.admin.dashboard_api import router as admin_router
 from app.billing.cryptopay import verify_cryptopay_signature
@@ -106,6 +107,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# GZip BEFORE CORS so compressed bodies still pick up CORS headers at the edge.
+# Threshold 512 bytes: skip the tiny JSON (/health, /lang, toggles) where gzip is net-negative.
+app.add_middleware(GZipMiddleware, minimum_size=512, compresslevel=6)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -114,12 +119,53 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# ------------------------------------------------------------------
+# Static-asset caching: Mini App bundle is immutable within a deploy,
+# so slap a long max-age on /app/*.{js,css,html} and let browsers &
+# CDN edge nodes do the work. Dynamic API responses stay uncached.
+# ------------------------------------------------------------------
+_STATIC_EXT_CACHE = {
+    ".js": "public, max-age=86400, stale-while-revalidate=604800",
+    ".css": "public, max-age=86400, stale-while-revalidate=604800",
+    ".woff2": "public, max-age=31536000, immutable",
+    ".woff": "public, max-age=31536000, immutable",
+    ".ttf": "public, max-age=31536000, immutable",
+    ".otf": "public, max-age=31536000, immutable",
+    ".svg": "public, max-age=86400",
+    ".png": "public, max-age=86400",
+    ".jpg": "public, max-age=86400",
+    ".webp": "public, max-age=86400",
+}
+
+
+@app.middleware("http")
+async def _attach_static_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    # Only tag static deliveries; /api/* and webhooks stay fresh.
+    if path.startswith(("/app/", "/static/")) or path in {"/robots.txt", "/sitemap.xml"}:
+        for ext, header in _STATIC_EXT_CACHE.items():
+            if path.endswith(ext):
+                response.headers.setdefault("Cache-Control", header)
+                break
+        else:
+            # HTML shells — short cache so a redeploy propagates fast.
+            if path.endswith(".html") or path.endswith("/"):
+                response.headers.setdefault("Cache-Control", "public, max-age=300")
+    return response
+
+
 app.include_router(tma_router)
 app.include_router(admin_router)
 
 
 @app.get("/health")
 async def health_check() -> Dict[str, Any]:
+    """Fast liveness probe used by Render & the GitHub keep-alive cron.
+
+    MUST stay cheap — no DB, no outbound. For deep readiness use /ready.
+    """
     return {
         "status": "ok",
         "app": settings.app_name,
@@ -127,6 +173,36 @@ async def health_check() -> Dict[str, Any]:
         "bot_configured": settings.has_real_bot_token,
         "engine": "aiogram_3" if dp_instance is not None else "native_httpx_dispatcher",
     }
+
+
+@app.get("/ready")
+async def readiness_check() -> Dict[str, Any]:
+    """Deep readiness probe: DB reachable, bot token configured, one LLM provider usable.
+
+    Returns 200 with per-component ok/fail map. Non-200 would hide failures from the
+    keep-alive cron, so we always 200 and let the caller inspect the body.
+    """
+    checks: Dict[str, Any] = {"db": False, "bot_token": False, "llm_provider": False}
+    try:
+        async with AsyncSessionLocal() as db:
+            await db.execute(text("SELECT 1"))
+        checks["db"] = True
+    except Exception as exc:  # pragma: no cover — surfaced in body
+        checks["db_error"] = str(exc)[:160]
+
+    checks["bot_token"] = bool(settings.has_real_bot_token)
+
+    # LLM provider reachability: cheapllm subprocess OR openrouter key presence.
+    try:
+        from app.core.cheapllm_adapter import _router_path as _cheap_path
+
+        if _cheap_path() is not None or settings.openrouter_api_key:
+            checks["llm_provider"] = True
+    except Exception:
+        checks["llm_provider"] = bool(settings.openrouter_api_key)
+
+    checks["ready"] = all([checks["db"], checks["bot_token"], checks["llm_provider"]])
+    return checks
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -139,6 +215,15 @@ async def landing() -> HTMLResponse:
         "<h1>VelvetPulse</h1><p>Открой в Telegram: "
         "<a href='https://t.me/the_velvetpulse_bot'>@the_velvetpulse_bot</a></p>"
     )
+
+
+@app.get("/indexnow_key.txt", response_class=PlainTextResponse)
+async def indexnow_key() -> PlainTextResponse:
+    """Serve IndexNow verification key file at site root."""
+    key_path = Path(__file__).resolve().parent / "static" / "indexnow_key.txt"
+    if key_path.exists():
+        return PlainTextResponse(key_path.read_text().strip())
+    return PlainTextResponse("missing", status_code=404)
 
 
 @app.post("/webhooks/telegram")
@@ -309,10 +394,19 @@ async def serve_miniapp(rest_of_path: str = ""):
             raise HTTPException(status_code=403, detail="Forbidden path")
         if candidate.is_file():
             media_type = None
-            if candidate.suffix == ".js":
+            suffix = candidate.suffix.lower()
+            if suffix in (".js", ".mjs"):
                 media_type = "application/javascript"
-            elif candidate.suffix == ".css":
+            elif suffix == ".css":
                 media_type = "text/css"
+            elif suffix == ".woff2":
+                media_type = "font/woff2"
+            elif suffix == ".woff":
+                media_type = "font/woff"
+            elif suffix == ".svg":
+                media_type = "image/svg+xml"
+            elif suffix in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+                media_type = f"image/{suffix.lstrip('.').replace('jpg', 'jpeg')}"
             return FileResponse(candidate, media_type=media_type)
     index_file = base_resolved / "index.html"
     if index_file.exists():
@@ -325,7 +419,7 @@ async def serve_miniapp(rest_of_path: str = ""):
 # All read-only, no auth, safe to expose to the internet.
 # =========================================================================
 
-from fastapi.responses import PlainTextResponse, RedirectResponse  # noqa: E402
+from fastapi.responses import RedirectResponse  # noqa: E402
 
 from app.core import analytics as _analytics  # noqa: E402
 from app.core import errors as _errors  # noqa: E402
