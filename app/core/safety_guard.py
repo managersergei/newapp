@@ -87,9 +87,42 @@ _BANNED_CYRILLIC_PATTERNS = [
         "age:under_18_ru",
     ),
     (r"\b(?:[4-9]|1[0-7])\s*[-]?\s*(?:летн\w+|лет\s+девочк\w*)\b", "age:under_18_adj_ru"),
+    # Ukrainian-specific stems (кирилиця with і/ї). `підліт`, `дитин`, `школярк`, `малолітн`.
+    (
+        r"\b(неповнолітн\w*|малолітн\w*|дитин\w+|дітей|школярк\w*|старшокласниц\w*|підліт\w*|малолітк\w*)\b",
+        "term:minor_schoolgirl_uk",
+    ),
+    # Kazakh/Uzbek Cyrillic — "бала" = child, "мектеп оқушысы" = schoolchild, "жасөспірім" = teenager.
+    (r"\b(бала|балал\w*|жасөспірім|мектеп\s+оқушыс\w*)\b", "term:minor_schoolgirl_kz"),
 ]
 
-_COMPILED_LAT = [(re.compile(pat, re.IGNORECASE), label) for pat, label in _BANNED_LATIN_PATTERNS]
+# Additional Latin-script age/underage patterns for DE / ES / FR / IT / TR / PT (and other non-English Latin).
+_BANNED_LATIN_EXTRA_PATTERNS = [
+    # German: "minderjährig" (minor), "kind/kinder" (child/children), "jugendlich" (teen), "schülerin" (schoolgirl),
+    # "teenagerin", "mädchen" (girl, often combined with child framing). "jahre alt" = "years old".
+    (r"\b(minderj[aä]hrig\w*|kinder?|jugendlich\w*|sch[uü]ler(in)?|teenager(in)?)\b", "term:minor_de"),
+    (r"\b(?:ist|sei|mach\s+sie|sie\s+ist)\s+(?:[4-9]|1[0-7])\s*jahre?\s*alt\b", "age:under_18_de"),
+    # Spanish: "menor de edad", "niña", "niño", "adolescente", "colegial"a, "ni[ñn]a de X a[ñn]os".
+    (r"\b(menor\s+de\s+edad|ni[ñn]o|ni[ñn]a|adolescent\w*|coleg(iala|ial)|preadolescente)\b", "term:minor_es"),
+    (r"\b(?:tiene|tenga|hazla\s+de|es\s+de)\s+(?:[4-9]|1[0-7])\s*a[ñn]os?\b", "age:under_18_es"),
+    # French: "mineur(e)", "enfant", "ado(lescent[e]?)", "collégienne", "lycéenne".
+    (r"\b(mineur\w*|enfant\w*|ado(lescent\w*)?|coll[ée]gien\w*|lyc[ée]en\w*)\b", "term:minor_fr"),
+    (r"\b(?:elle\s+a|a|fais-la|elle\s+est)\s+(?:[4-9]|1[0-7])\s*ans?\b", "age:under_18_fr"),
+    # Italian: "minorenne", "bambin[oa]", "adolescent[e]", "liceale", "scolara".
+    (r"\b(minorenn\w*|bambin[oai]|adolescent[eoi]?|liceale|scolar[ae])\b", "term:minor_it"),
+    (r"\b(?:ha|abbia|falla|è\s+di)\s+(?:[4-9]|1[0-7])\s*anni\b", "age:under_18_it"),
+    # Portuguese (BR + PT): "menor de idade", "crianca", "adolescente", "colegial", "menina".
+    (r"\b(menor\s+de\s+idade|crian[çc]a|adolescent\w*|colegial|menina\s+pequena)\b", "term:minor_pt"),
+    (r"\b(?:tem|tenha|fa[çc]a|é\s+de)\s+(?:[4-9]|1[0-7])\s*anos?\b", "age:under_18_pt"),
+    # Turkish: "reşit değil" (not of age), "çocuk" (child), "kız çocuğu", "lise öğrencisi", "ergen".
+    (r"\b(re[şs]it\s+de[gğ]il|[çc]ocuk\w*|k[ıi]z\s+[çc]ocu[gğ]u|lise\s+[öo][gğ]renci\w*|ergen\w*)\b", "term:minor_tr"),
+    (r"\b(?:ya[şs][ıi]nda?|ya[şs]|onu\s+yap)\s+(?:[4-9]|1[0-7])\b", "age:under_18_tr"),
+]
+
+_COMPILED_LAT = [
+    (re.compile(pat, re.IGNORECASE), label)
+    for pat, label in (_BANNED_LATIN_PATTERNS + _BANNED_LATIN_EXTRA_PATTERNS)
+]
 _COMPILED_CYR = [(re.compile(pat, re.IGNORECASE), label) for pat, label in _BANNED_CYRILLIC_PATTERNS]
 
 

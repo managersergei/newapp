@@ -44,40 +44,86 @@ APPROVED_SUBREDDITS = (
     "AdultStories",
 )
 
-HEADLINE_VARIANTS_RU: Dict[str, List[str]] = {
-    "strict_boss": [
-        "Поговорил с ИИ-начальницей в Telegram в 2 часа ночи. 10/10",
-        "Нашёл бота, у которого девушка помнит всё что ты ей говорил",
-        "Строгая секретарша в TG, которая запирает дверь после 6 вечера",
-    ],
-    "late_neighbor": [
-        "Соседка из AI-Telegram-бота звонит в 2 ночи. Сюжет такой…",
-        "У меня новый сосед — и это AI-бот в Telegram. Залипаю",
-        "Бот с соседкой в TG, которая ведёт себя как живая. Прикладываю скрин",
-    ],
-    "midnight_ex": [
-        "AI-«бывшая» в Telegram написала мне в 3 ночи. Я не могу спать",
-        "Нашёл бота, который разыгрывает ночные звонки от бывшей",
-        "AI-бот, где девушка ведёт себя как твоя бывшая. Жуткое чувство",
-    ],
+# A/B copy pools per scene × lang × style. Two styles: `first_person` (immersion lede) and
+# `question_hook` (curious-community lede). Each has 3 variants. The plan builder stable-selects
+# via scene × day × style to avoid flooding one sub with twin headlines.
+HEADLINE_VARIANTS_RU: Dict[str, Dict[str, List[str]]] = {
+    "strict_boss": {
+        "first_person": [
+            "Поговорил с ИИ-начальницей в Telegram в 2 часа ночи. 10/10",
+            "Нашёл бота, у которого девушка помнит всё что ты ей говорил",
+            "Строгая секретарша в TG, которая запирает дверь после 6 вечера",
+        ],
+        "question_hook": [
+            "Кто-нибудь ещё пробовал AI-начальницу в Telegram, которая реально помнит?",
+            "Как думаете, бот-начальница в ТГ переигрывает Candy.ai или Kindroid?",
+            "Подскажите, есть ли AI-companion, где героиня ведёт себя как живая строгая руководительница?",
+        ],
+    },
+    "late_neighbor": {
+        "first_person": [
+            "Соседка из AI-Telegram-бота звонит в 2 ночи. Сюжет такой…",
+            "У меня новый сосед — и это AI-бот в Telegram. Залипаю",
+            "Бот с соседкой в TG, которая ведёт себя как живая. Прикладываю скрин",
+        ],
+        "question_hook": [
+            "Кто находил AI-companion с нормальным «соседским» сценарием, а не корпоративными шаблонами?",
+            "Пробовал кто-нибудь TG-бота с AI-соседкой? Насколько живо?",
+            "Есть ли AI, который держит ролёвку «ночной сосед» без цензуры?",
+        ],
+    },
+    "midnight_ex": {
+        "first_person": [
+            "AI-«бывшая» в Telegram написала мне в 3 ночи. Я не могу спать",
+            "Нашёл бота, который разыгрывает ночные звонки от бывшей",
+            "AI-бот, где девушка ведёт себя как твоя бывшая. Жуткое чувство",
+        ],
+        "question_hook": [
+            "Кто-нибудь пробовал «ночные звонки от бывшей» на AI-боте? Жутко реалистично?",
+            "Какой AI-companion лучше всего разыгрывает эмоциональные ночные сцены?",
+            "Нашли хотя бы одного бота, где память реально не теряется между сессиями?",
+        ],
+    },
 }
-HEADLINE_VARIANTS_EN: Dict[str, List[str]] = {
-    "strict_boss": [
-        "Got into a late-night roleplay with a 'boss' AI in Telegram. 10/10",
-        "Found a Telegram bot where the girl actually remembers every detail",
-        "Telegram AI-companion where the boss locks the office after 6pm",
-    ],
-    "late_neighbor": [
-        "A 'neighbor' AI in Telegram calls me at 2am. The plot is insane",
-        "My new neighbor is a Telegram AI bot. I'm hooked",
-        "Telegram AI girlfriend scenario — neighbor comes over barefoot",
-    ],
-    "midnight_ex": [
-        "An AI 'ex' texted me at 3am in Telegram. I can't sleep",
-        "Found a bot that plays out midnight ex scenarios",
-        "Telegram AI bot where the girl behaves like your ex — uncanny",
-    ],
+HEADLINE_VARIANTS_EN: Dict[str, Dict[str, List[str]]] = {
+    "strict_boss": {
+        "first_person": [
+            "Got into a late-night roleplay with a 'boss' AI in Telegram. 10/10",
+            "Found a Telegram bot where the girl actually remembers every detail",
+            "Telegram AI-companion where the boss locks the office after 6pm",
+        ],
+        "question_hook": [
+            "Anyone actually tried a Telegram AI bot that holds memory across sessions?",
+            "Which AI companion handles the 'strict boss' trope without breaking character?",
+            "Is there a Telegram AI companion that beats Candy.ai on persistent memory?",
+        ],
+    },
+    "late_neighbor": {
+        "first_person": [
+            "A 'neighbor' AI in Telegram calls me at 2am. The plot is insane",
+            "My new neighbor is a Telegram AI bot. I'm hooked",
+            "Telegram AI girlfriend scenario — neighbor comes over barefoot",
+        ],
+        "question_hook": [
+            "Has anyone found an AI companion that nails the 'neighbor comes over' trope?",
+            "What's the best Telegram AI companion for late-night slice-of-life roleplay?",
+            "Anyone tested an AI bot with actual scene continuity on the neighbor archetype?",
+        ],
+    },
+    "midnight_ex": {
+        "first_person": [
+            "An AI 'ex' texted me at 3am in Telegram. I can't sleep",
+            "Found a bot that plays out midnight ex scenarios",
+            "Telegram AI bot where the girl behaves like your ex — uncanny",
+        ],
+        "question_hook": [
+            "Anyone tried a Telegram AI bot that roleplays midnight-ex scenarios convincingly?",
+            "What's the best AI companion for emotionally charged late-night conversations?",
+            "Which AI companion actually keeps memory of your first conversation two weeks later?",
+        ],
+    },
 }
+HEADLINE_STYLES = ("first_person", "question_hook")
 
 
 @dataclass
@@ -90,6 +136,7 @@ class RedditPost:
     prelander_url: str
     scene_slug: str
     lang: str
+    style: str  # "first_person" | "question_hook" — A/B copy bucket
 
 
 def _prelander_url(scene_slug: str, lang: str, partner_id: Optional[int] = None) -> str:
@@ -112,15 +159,21 @@ def build_reddit_plan(
     scene_cycle = ["strict_boss", "late_neighbor", "midnight_ex"]
     for day in range(days):
         day_scene = scene_cycle[day % 3]
+        # A/B style alternates per day so neither bucket starves out early-week momentum.
+        day_style = HEADLINE_STYLES[day % len(HEADLINE_STYLES)]
         for lang in langs:
-            titles = HEADLINE_VARIANTS_RU[day_scene] if lang == "ru" else HEADLINE_VARIANTS_EN[day_scene]
-            headline = random.choice(titles)
+            titles = (
+                HEADLINE_VARIANTS_RU[day_scene][day_style]
+                if lang == "ru"
+                else HEADLINE_VARIANTS_EN[day_scene][day_style]
+            )
             for subreddit in APPROVED_SUBREDDITS:
                 nsfw = subreddit in {"NSFW_AI", "AIgirlfriend", "AdultStories"}
-                is_lang_subreddit = True  # English-speaking subreddits mostly; RU posts should be bilingual-OK
                 if lang == "ru" and not nsfw:
                     # For RU, we only post NSFW sub on first attempt to avoid moderation friction.
                     continue
+                # Rotate within the 3 variants per sub so no single sub sees the same headline twice.
+                headline = titles[(hash(subreddit) + day) % len(titles)]
                 prelander = _prelander_url(day_scene, lang, partner_id=partner_id)
                 body = (
                     f"Если кто-то искал нормальный adult AI-companion в TG — вот.\n\n"
@@ -140,6 +193,7 @@ def build_reddit_plan(
                         prelander_url=prelander,
                         scene_slug=day_scene,
                         lang=lang,
+                        style=day_style,
                     )
                 )
     return posts
@@ -157,6 +211,7 @@ def export_plan(plan: List[RedditPost], out_path: Path) -> Path:
             "prelander_url": p.prelander_url,
             "scene_slug": p.scene_slug,
             "lang": p.lang,
+            "style": p.style,
         }
         for p in plan
     ]

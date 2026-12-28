@@ -35,6 +35,7 @@
     th { color: var(--muted); font-weight: 600; }
     .ops { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
     #status-msg { font-size: 13px; color: #fda4af; margin-top: 8px; }
+    .muted { color: var(--muted); font-weight: 400; }
   </style>
 </head>
 <body>
@@ -87,9 +88,13 @@
     }
     async function loadMetrics() {
       try {
-        const r = await fetch("/api/admin/metrics", { headers: { "X-Admin-Key": getKey() } });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.detail || "Unauthorized");
+        const [mRes, cRes] = await Promise.all([
+          fetch("/api/admin/metrics", { headers: { "X-Admin-Key": getKey() } }),
+          fetch("/api/admin/cohorts", { headers: { "X-Admin-Key": getKey() } }),
+        ]);
+        const d = await mRes.json();
+        if (!mRes.ok) throw new Error(d.detail || "Unauthorized");
+        const cohortD = cRes.ok ? await cRes.json() : { cohorts: [] };
         const k = d.kpis;
         const u = d.unit_costs;
         const s = d.safety;
@@ -99,6 +104,17 @@
         const cohorts = (d.utm_cohorts || [])
           .map((c) => `<tr><td>${esc(c.source_tag)}</td><td>${Number(c.users)}</td><td>${Number(c.stars_spent)} XTR</td><td>$${Number(c.fiat_crypto_usd)}</td></tr>`)
           .join("");
+        const ltvRows = (cohortD.cohorts || [])
+          .map((c) =>
+            `<tr>
+              <td>${esc(c.source_tag)}</td>
+              <td>${Number(c.cohort_users)}</td>
+              <td title="${c.d30.matured_users} users aged ≥30d">$${c.d30.arpu_usd}<small class="muted"> · $${c.d30.usd}</small></td>
+              <td title="${c.d60.matured_users} users aged ≥60d">$${c.d60.arpu_usd}<small class="muted"> · $${c.d60.usd}</small></td>
+              <td title="${c.d90.matured_users} users aged ≥90d">$${c.d90.arpu_usd}<small class="muted"> · $${c.d90.usd}</small></td>
+             </tr>`
+          )
+          .join("") || `<tr><td colspan="5">No cohort data yet — new deployments show results after D30.</td></tr>`;
 
         document.getElementById("dashboard-body").innerHTML = `
           <div class="grid">
@@ -116,6 +132,14 @@
           <div class="panel">
             <h3>Story Deep-Link & UTM Cohort Attribution</h3>
             <table><thead><tr><th>Source / Story Hook</th><th>Users</th><th>Stars Spent</th><th>Crypto & SBP (USD)</th></tr></thead><tbody>${cohorts}</tbody></table>
+          </div>
+          <div class="panel">
+            <h3>Cohort LTV (D30 / D60 / D90) — ARPU · Total Revenue (matured cohort only)</h3>
+            <table>
+              <thead><tr><th>Source</th><th>Users</th><th>D30 ARPU · $</th><th>D60 ARPU · $</th><th>D90 ARPU · $</th></tr></thead>
+              <tbody>${ltvRows}</tbody>
+            </table>
+            <p class="muted" style="margin-top:6px;font-size:12px">Hover a cell for matured-user count. Values appear once a cohort ages past the window.</p>
           </div>
         `;
       } catch (e) {

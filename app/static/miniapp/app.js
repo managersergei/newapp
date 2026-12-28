@@ -13,17 +13,40 @@ const I18N = {
     scene: "Сцена",
     activeChat: "Активный диалог",
     startChat: "Начать чат с",
+    readMind: "🫦 Прочитать её мысли",
+    thoughtCost: "(1 Energy)",
+    thoughtFree: "(бесплатно)",
+    moodLabel: "Настроение:",
     intiTitle: "Шкала близости и Память",
     intiSub: "Трёхуровневая память синхронизирует факты о тебе, локацию сцены и одежду героини.",
     locLabel: "Локация сцены",
     outfitLabel: "Одежда сейчас",
     dossierLabel: "Досье о тебе",
     giftBtn: "Подарить за",
+    streakTitle: "Ежедневная серия",
+    streakDays: "дн.",
+    streakBest: "Лучшая",
+    streakClaim: "Забрать награду",
+    streakClaimed: "Уже забрал сегодня",
+    streakNext: "Завтра:",
+    streakDay7: "+ бесплатный Tease!",
+    memoryTitle: "Дневник памяти",
+    memorySub: "Что она помнит о тебе. Закреплённые факты всегда попадают в ответы.",
+    memoryAdd: "Добавить факт",
+    memoryPin: "Закрепить",
+    memoryPinned: "📌",
+    memoryDelete: "✕",
+    memoryEmpty: "Пока ничего не сохранено. Поболтай с ней или добавь факт вручную.",
+    memoryPlaceholder: "например: «я живу в Берлине и работаю архитектором»",
     vaultTitle: "18+ Private Photo Vault",
     vaultSub: "Двухконтурный сейф: защищает платежи Stars и хранит полные 18+ оригиналы без цензуры App Store.",
     reqSelfie: "Запросить новое приватное селфи",
+    directorTitle: "Режиссёр ракурсов и образов",
+    poseLabel: "Поза",
+    outfitSelLabel: "Наряд",
     unlocked: "Открыто",
     unlockBtn: "Открыть",
+    collectionLabel: "Коллекция",
     customTitle: "Конструктор своей девушки (21+)",
     customSub: "Задай внешность, характер и сценарий первой встречи (строго взрослые образы 21+).",
     createBtn: "Создать героиню (VIP / 15 Energy)",
@@ -45,17 +68,40 @@ const I18N = {
     scene: "Scene",
     activeChat: "Active Session",
     startChat: "Start Chat with",
+    readMind: "🫦 Read her mind",
+    thoughtCost: "(1 Energy)",
+    thoughtFree: "(free)",
+    moodLabel: "Mood:",
     intiTitle: "Intimacy Engine & Memory",
     intiSub: "3-layer memory synchronizes your personal dossier, current scene location, and her outfit.",
     locLabel: "Scene Location",
     outfitLabel: "Current Outfit",
     dossierLabel: "What She Remembers",
     giftBtn: "Send Gift for",
+    streakTitle: "Daily Check-In Streak",
+    streakDays: "days",
+    streakBest: "Best",
+    streakClaim: "Claim reward",
+    streakClaimed: "Already claimed today",
+    streakNext: "Tomorrow:",
+    streakDay7: "+ free Tease!",
+    memoryTitle: "Memory Journal",
+    memorySub: "What she remembers about you. Pinned facts always enter her replies.",
+    memoryAdd: "Add fact",
+    memoryPin: "Pin",
+    memoryPinned: "📌",
+    memoryDelete: "✕",
+    memoryEmpty: "Nothing saved yet. Chat with her or add a fact manually.",
+    memoryPlaceholder: "e.g. 'I live in Berlin and work as an architect'",
     vaultTitle: "18+ Private Photo Vault",
     vaultSub: "Two-Tier Vault Shield: protects Stars billing while serving uncensored 18+ originals inside WebView.",
     reqSelfie: "Request Fresh Private Selfie",
+    directorTitle: "Pose & Wardrobe Director",
+    poseLabel: "Pose",
+    outfitSelLabel: "Outfit",
     unlocked: "Unlocked",
     unlockBtn: "Unlock",
+    collectionLabel: "Collection",
     customTitle: "Custom Companion Builder (21+)",
     customSub: "Design appearance, personality, kinks, and opening scenario (strictly 21+ adult personas).",
     createBtn: "Create Companion (VIP / 15 Energy)",
@@ -69,11 +115,33 @@ const I18N = {
   },
 };
 
+const POSE_LABELS = {
+  mirror_selfie: { ru: "Зеркальное селфи", en: "Mirror selfie" },
+  bed_pov: { ru: "POV с кровати", en: "Bed POV" },
+  steamy_shower: { ru: "Запотевший душ", en: "Steamy shower" },
+  night_window: { ru: "Панорамное окно ночью", en: "Night window" },
+  backseat_night: { ru: "Заднее сиденье ночью", en: "Backseat night" },
+};
+const OUTFIT_LABELS = {
+  current: { ru: "Текущая одежда", en: "Current outfit" },
+  black_sheer_lace: { ru: "Чёрное кружево", en: "Black sheer lace" },
+  oversized_shirt: { ru: "Расстёгнутая рубашка", en: "Oversized shirt" },
+  bath_towel: { ru: "Полотенце", en: "Bath towel" },
+  silk_robe: { ru: "Шёлковый халат", en: "Silk robe" },
+  evening_dress: { ru: "Вечернее платье", en: "Evening dress" },
+};
+
 const state = {
   tab: new URLSearchParams(window.location.search).get("tab") || "gallery",
   boot: null,
   vault: [],
+  collection: null,
+  poseCatalog: null,
+  streak: null,
+  memories: [],
   chatLog: [],
+  pose: "",
+  outfit: "",
   toast: "",
 };
 
@@ -105,9 +173,18 @@ async function api(path, opts = {}) {
 
 async function loadAll() {
   try {
-    const [boot, vaultRes] = await Promise.all([api("/api/tma/bootstrap"), api("/api/tma/vault")]);
+    const [boot, vaultRes, daily, memories, poseCatalog] = await Promise.all([
+      api("/api/tma/bootstrap"),
+      api("/api/tma/vault"),
+      api("/api/tma/daily").catch(() => null),
+      api("/api/tma/memories").catch(() => ({ memories: [] })),
+      api("/api/tma/vault/pose-catalog").catch(() => ({ poses: [], outfits: [] })),
+    ]);
     state.boot = boot;
     state.vault = vaultRes.items || [];
+    state.streak = daily;
+    state.memories = memories.memories || [];
+    state.poseCatalog = poseCatalog;
     render();
   } catch (e) {
     showToast(e.message);
@@ -144,8 +221,24 @@ window.selectPersona = async (slug, scene = "default") => {
   }
 };
 
+function _applyAssistantResponse(res) {
+  // Store the full assistant metadata so the chips + "read her mind" row render per bubble.
+  state.chatLog.push({
+    role: "assistant",
+    text: res.reply,
+    msg_id: res.assistant_message_id,
+    mood: res.mood,
+    choices: res.suggested_choices || [],
+    thought: res.inner_thought || null,
+    has_thought: !!res.has_hidden_thought,
+    thought_revealed: !!res.thought_revealed,
+    thought_cost: res.thought_cost_energy ?? 1,
+    photo: res.photo || null,
+  });
+}
+
 window.sendChat = async (ev) => {
-  ev.preventDefault();
+  if (ev && ev.preventDefault) ev.preventDefault();
   const inp = document.getElementById("chat-input");
   const text = (inp?.value || "").trim();
   if (!text) return;
@@ -154,18 +247,107 @@ window.sendChat = async (ev) => {
   render();
   try {
     const res = await api("/api/tma/chat", { method: "POST", body: JSON.stringify({ message: text }) });
-    state.chatLog.push({ role: "assistant", text: res.reply });
+    _applyAssistantResponse(res);
     await loadAll();
   } catch (e) {
     showToast(e.message);
   }
 };
 
+window.actChoice = async (choiceText) => {
+  state.chatLog.push({ role: "user", text: choiceText });
+  render();
+  try {
+    const res = await api("/api/tma/chat", { method: "POST", body: JSON.stringify({ message: choiceText }) });
+    _applyAssistantResponse(res);
+    await loadAll();
+  } catch (e) {
+    showToast(e.message);
+  }
+};
+
+window.revealThought = async (msgId) => {
+  try {
+    const res = await api("/api/tma/reveal-thought", {
+      method: "POST",
+      body: JSON.stringify({ message_id: msgId }),
+    });
+    const target = state.chatLog.find((m) => m.msg_id === msgId);
+    if (target) {
+      target.thought = res.inner_thought;
+      target.thought_revealed = true;
+    }
+    if (state.boot?.user) state.boot.user.energy_balance = res.energy_balance;
+    render();
+  } catch (e) {
+    showToast(e.message);
+  }
+};
+
+window.claimStreak = async () => {
+  try {
+    const res = await api("/api/tma/daily", { method: "POST" });
+    if (res.claimed) {
+      showToast(`+${res.reward_energy} Energy · ${res.streak_days} day streak`);
+    } else {
+      showToast("Already claimed today");
+    }
+    await loadAll();
+  } catch (e) {
+    showToast(e.message);
+  }
+};
+
+window.addMemory = async (ev) => {
+  if (ev && ev.preventDefault) ev.preventDefault();
+  const form = ev?.target;
+  const inp = form?.querySelector('[name="fact_text"]');
+  const pinChk = form?.querySelector('[name="pin"]');
+  const text = (inp?.value || "").trim();
+  if (!text) return;
+  try {
+    await api("/api/tma/memories", {
+      method: "POST",
+      body: JSON.stringify({ fact_text: text, pin: !!pinChk?.checked }),
+    });
+    inp.value = "";
+    if (pinChk) pinChk.checked = false;
+    await loadAll();
+    showToast("Added");
+  } catch (e) {
+    showToast(e.message);
+  }
+};
+
+window.deleteMemory = async (id) => {
+  try {
+    await api(`/api/tma/memories/${id}`, { method: "DELETE" });
+    await loadAll();
+  } catch (e) {
+    showToast(e.message);
+  }
+};
+
+window.setPose = (pose) => {
+  state.pose = state.pose === pose ? "" : pose;
+  render();
+};
+window.setOutfit = (outfit) => {
+  state.outfit = state.outfit === outfit ? "" : outfit;
+  render();
+};
+
 window.requestVaultPhoto = async () => {
   try {
-    await api("/api/tma/vault/generate-preview", { method: "POST" });
+    const body = JSON.stringify({ pose: state.pose || null, outfit: state.outfit || null });
+    const res = await api("/api/tma/vault/generate-preview", { method: "POST", body });
+    state.collection = res.collection || null;
     await loadAll();
-    showToast("Added to 18+ Vault");
+    const lang = state.boot?.user?.lang || "ru";
+    const t = lang.startsWith("ru") ? I18N.ru : I18N.en;
+    showToast(
+      `${t.unlocked ? t.unlocked : "Added"} · ${t.collectionLabel}: ${res.collection?.unlocked || 0}/${res.collection?.total || 0}`
+    );
   } catch (e) {
     showToast(e.message);
   }
@@ -214,6 +396,31 @@ window.submitCustom = async (ev) => {
   }
 };
 
+function _renderAssistantBubble(m, t) {
+  const thoughtLine = m.thought_revealed && m.thought
+    ? `<div class="thought-reveal"><em>${esc(m.thought)}</em></div>`
+    : "";
+  const moodBadge = m.mood ? `<span class="mood-badge">${esc(t.moodLabel)} ${esc(m.mood)}</span>` : "";
+  const readMindBtn = m.has_thought && !m.thought_revealed && m.msg_id
+    ? `<button class="chip chip-thought" onclick="revealThought(${m.msg_id})">${esc(t.readMind)} ${esc(m.thought_cost === 0 ? t.thoughtFree : t.thoughtCost)}</button>`
+    : "";
+  const chipsRow = (m.choices && m.choices.length)
+    ? `<div class="chips-row">${m.choices.map((c) => `<button class="chip" onclick="actChoice(${JSON.stringify(c).replace(/"/g, '&quot;')})">${esc(c)}</button>`).join("")}</div>`
+    : "";
+  const photoCard = m.photo
+    ? `<div class="chat-photo-card"><img src="${esc(m.photo.image_url)}" alt="${esc(m.photo.caption)}" />${m.photo.is_unlocked ? "" : `<button class="btn" style="margin-top:8px;padding:8px;font-size:12px" onclick="startCheckout('photo_unlock','tg_stars',${m.photo.id})">${esc(t.unlockBtn)} (${m.photo.star_price} Stars)</button>`}</div>`
+    : "";
+  return `
+    <div class="bubble bubble-her">
+      ${esc(m.text)}
+      ${moodBadge}
+      ${thoughtLine}
+    </div>
+    ${photoCard}
+    ${(chipsRow || readMindBtn) ? `<div class="assistant-tools">${chipsRow}${readMindBtn}</div>` : ""}
+  `;
+}
+
 function render() {
   const root = document.getElementById("root");
   if (!state.boot) {
@@ -238,7 +445,10 @@ function render() {
       state.chatLog.length === 0
         ? `<div class="bubble bubble-her">${esc(t.emptyChat)}</div>`
         : state.chatLog
-            .map((m) => `<div class="bubble ${m.role === "user" ? "bubble-him" : "bubble-her"}">${esc(m.text)}</div>`)
+            .map((m) => {
+              if (m.role === "user") return `<div class="bubble bubble-him">${esc(m.text)}</div>`;
+              return _renderAssistantBubble(m, t);
+            })
             .join("");
 
     bodyHtml = `
@@ -287,6 +497,24 @@ function render() {
       </div>`;
   } else if (state.tab === "intimacy") {
     const stageTitle = isRu ? inti.stage_title_ru : inti.stage_title_en;
+    const s = state.streak;
+    const streakWidget = s
+      ? `<div class="card-panel">
+          <div class="persona-header"><strong>${esc(t.streakTitle)}</strong><span class="persona-archetype">${s.streak_days} ${esc(t.streakDays)} · ${esc(t.streakBest)} ${s.streak_best}</span></div>
+          <p class="persona-bio">${esc(t.streakNext)} +${s.next_reward_energy} Energy ${s.next_reward_is_day7_tease ? esc(t.streakDay7) : ""}</p>
+          <button class="btn ${s.can_claim_today ? "" : "btn-secondary"}" ${s.can_claim_today ? 'onclick="claimStreak()"' : "disabled"}>${esc(s.can_claim_today ? t.streakClaim : t.streakClaimed)}</button>
+        </div>`
+      : "";
+
+    const memoryRows = (state.memories || []).length
+      ? state.memories.map((m) => `
+          <div class="memory-row">
+            <span class="memory-pin">${m.is_pinned ? t.memoryPinned : ""}</span>
+            <span class="memory-text">${esc(m.fact_text)}</span>
+            <button class="memory-del" onclick="deleteMemory(${m.id})" title="${esc(t.memoryDelete)}">${esc(t.memoryDelete)}</button>
+          </div>`).join("")
+      : `<p class="persona-bio">${esc(t.memoryEmpty)}</p>`;
+
     bodyHtml = `
       <h2 class="section-title">${esc(t.intiTitle)}</h2>
       <p class="section-sub">${esc(t.intiSub)}</p>
@@ -296,6 +524,17 @@ function render() {
         <div class="kv-row"><span>${esc(t.locLabel)}</span><strong>${esc(scene.location || "Bedroom, warm lamp")}</strong></div>
         <div class="kv-row"><span>${esc(t.outfitLabel)}</span><strong>${esc(scene.outfit || "Silk loungewear")}</strong></div>
         <div class="kv-row"><span>${esc(t.dossierLabel)}</span><strong>${esc(dossier.name ? `${dossier.name} (${dossier.occupation || "saved"})` : "Building in chat")}</strong></div>
+      </div>
+      ${streakWidget}
+      <div class="card-panel">
+        <div class="persona-header"><strong>${esc(t.memoryTitle)}</strong></div>
+        <p class="persona-bio">${esc(t.memorySub)}</p>
+        <form class="memory-form" onsubmit="addMemory(event)">
+          <input class="input" name="fact_text" placeholder="${esc(t.memoryPlaceholder)}" maxlength="400" />
+          <label class="memory-pin-toggle"><input type="checkbox" name="pin" /> ${esc(t.memoryPin)}</label>
+          <button class="btn" type="submit" style="width:auto;padding:10px 16px">${esc(t.memoryAdd)}</button>
+        </form>
+        <div class="memory-list">${memoryRows}</div>
       </div>
       ${catalog.gifts
         .map(
@@ -308,10 +547,27 @@ function render() {
         )
         .join("")}`;
   } else if (state.tab === "vault") {
+    const poses = state.poseCatalog?.poses || [];
+    const outfits = state.poseCatalog?.outfits || [];
+    const directorPanel = (poses.length || outfits.length)
+      ? `<div class="card-panel">
+          <div class="persona-header"><strong>${esc(t.directorTitle)}</strong>${state.collection ? `<span class="persona-archetype">${esc(t.collectionLabel)}: ${state.collection.unlocked}/${state.collection.total}</span>` : ""}</div>
+          <div class="director-row">
+            <span class="director-label">${esc(t.poseLabel)}:</span>
+            ${poses.map((p) => `<button class="chip ${state.pose === p ? "chip-active" : ""}" onclick="setPose('${esc(p)}')">${esc((POSE_LABELS[p] || {})[isRu ? "ru" : "en"] || p)}</button>`).join("")}
+          </div>
+          <div class="director-row">
+            <span class="director-label">${esc(t.outfitSelLabel)}:</span>
+            ${outfits.map((o) => `<button class="chip ${state.outfit === o ? "chip-active" : ""}" onclick="setOutfit('${esc(o)}')">${esc((OUTFIT_LABELS[o] || {})[isRu ? "ru" : "en"] || o)}</button>`).join("")}
+          </div>
+          <button class="btn" onclick="requestVaultPhoto()">${esc(t.reqSelfie)}</button>
+        </div>`
+      : `<button class="btn" onclick="requestVaultPhoto()">${esc(t.reqSelfie)}</button>`;
+
     bodyHtml = `
       <h2 class="section-title">${esc(t.vaultTitle)}</h2>
       <p class="section-sub">${esc(t.vaultSub)}</p>
-      <button class="btn" onclick="requestVaultPhoto()">${esc(t.reqSelfie)}</button>
+      ${directorPanel}
       <div class="vault-grid">
         ${state.vault
           .map(
@@ -352,8 +608,11 @@ function render() {
       ${catalog.products
         .map(
           (pr) => `
-        <div class="card-panel">
-          <div class="persona-header"><strong>${esc(isRu ? pr.title_ru : pr.title_en)}</strong><span class="persona-archetype">$${pr.usd_price}</span></div>
+        <div class="card-panel ${pr.badge === "most_popular" ? "card-popular" : pr.badge === "one_time_only" ? "card-tripwire" : pr.badge === "anchor" ? "card-anchor" : ""}">
+          <div class="persona-header">
+            <strong>${esc(isRu ? pr.title_ru : pr.title_en)} ${pr.badge === "most_popular" ? `<span class="badge-pop">${isRu ? "ХИТ" : "MOST POPULAR"}</span>` : pr.badge === "one_time_only" ? `<span class="badge-trip">${isRu ? "ТОЛЬКО 1 РАЗ" : "ONE-TIME ONLY"}</span>` : ""}</strong>
+            <span class="persona-archetype">${pr.strikethrough_stars ? `<s class="muted">${pr.strikethrough_stars}★</s> ` : ""}$${pr.usd_price}</span>
+          </div>
           <p class="persona-bio">${esc(isRu ? pr.desc_ru : pr.desc_en)}</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn" style="flex:1" onclick="startCheckout('${esc(pr.code)}','tg_stars')">${pr.stars_price} Stars</button>

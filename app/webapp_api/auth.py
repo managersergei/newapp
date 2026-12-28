@@ -59,7 +59,9 @@ async def get_current_webapp_user(
 
     if x_telegram_init_data:
         try:
-            max_age = 86400 if is_prod else None
+            # 300-second window in prod — kills replay of a stolen initData while leaving dev/testing
+            # free to use a pinned auth_date for deterministic signatures.
+            max_age = settings.init_data_max_age_seconds if is_prod else None
             tg_user_data = verify_telegram_webapp_init_data(x_telegram_init_data, max_age_seconds=max_age)
         except ValueError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc

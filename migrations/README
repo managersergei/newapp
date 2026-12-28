@@ -1,0 +1,26 @@
+Alembic migrations for VelvetPulse — SQLite (dev) + Postgres 16 (prod).
+
+env.py pulls DATABASE_URL from app.config.settings and sets target_metadata to app.db.models.Base.metadata.
+Autogenerate runs with render_as_batch=True on SQLite, so table ALTER-style migrations re-create+copy instead of hitting SQLite's limited ALTER support.
+
+First-time flows
+================
+
+New (empty) deployment, SQLite:
+  alembic upgrade head
+
+New (empty) deployment, Postgres:
+  DATABASE_URL="postgresql+asyncpg://user:pass@host:5432/db" alembic upgrade head
+
+Existing deployment that was built via init_db().create_all() BEFORE alembic was wired
+in (any instance created pre-2026-12-28). Do NOT run `alembic upgrade head` — it'll try
+to re-create tables and fail. Instead, mark the current schema as the baseline:
+
+  alembic stamp head
+
+From then on, every schema change goes through:
+
+  alembic revision --autogenerate -m "describe the change"
+  alembic upgrade head
+
+Known-good baseline revision: e5eab5c3b67c

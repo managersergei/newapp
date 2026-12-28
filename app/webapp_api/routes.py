@@ -204,6 +204,9 @@ async def tma_bootstrap(
                     "rub_price": prod.rub_price,
                     "energy_grant": prod.energy_grant,
                     "vip_days": prod.vip_days,
+                    "badge": prod.badge,
+                    "strikethrough_stars": prod.strikethrough_stars,
+                    "one_time": prod.one_time,
                 }
                 for prod in PRODUCTS.values()
                 if prod.code != "photo_unlock"

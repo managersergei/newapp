@@ -895,6 +895,145 @@ def test_19_funnel_analyzer_scale_kill_on_synthetic_data():
     asyncio.run(_run())
 
 
+def test_22_reddit_copy_ab_diversity():
+    """Reddit plan must mix first_person & question_hook styles, all titles valid, no twin headlines per sub."""
+    plan = build_reddit_plan(days=7, partner_id=42)
+    assert len(plan) > 0
+    styles = {p.style for p in plan}
+    assert styles == {"first_person", "question_hook"}, f"missing style buckets: {styles}"
+
+    for p in plan:
+        assert 1 <= len(p.title) <= 300  # Reddit title limit
+        assert p.prelander_url.startswith("https://")
+        assert "partner=42" in p.prelander_url
+        assert p.style in {"first_person", "question_hook"}
+
+    # Deterministic selection: same seed inputs give same output
+    plan2 = build_reddit_plan(days=7, partner_id=42)
+    assert [(p.subreddit, p.title, p.style) for p in plan] == [(p.subreddit, p.title, p.style) for p in plan2]
+
+    # No single sub sees the same headline on two adjacent days (headline rotation guard)
+    by_sub_day = {}
+    for p in plan:
+        day = p.scheduled_at_utc[:10]
+        prev = by_sub_day.get((p.subreddit, p.lang))
+        if prev is not None and (datetime.fromisoformat(day) - datetime.fromisoformat(prev[0])).days == 1:
+            assert prev[1] != p.title, f"twin headline same sub adjacent days: {p.subreddit} {p.title!r}"
+        by_sub_day[(p.subreddit, p.lang)] = (day, p.title)
+
+
+def test_23_admin_cohort_ltv_endpoint():
+    """GET /api/admin/cohorts returns a structured per-source_tag D30/D60/D90 panel."""
+    async def _run():
+        await init_db()
+        async with AsyncSessionLocal() as db:
+            persona = (await db.execute(select(Persona).where(Persona.slug == "victoria"))).scalar_one()
+            now = datetime.now(timezone.utc)
+
+            # Mature cohort: user created 100 days ago, paid USDT on day 25 — should show up in D30/60/90.
+            mature_user = User(
+                tg_id=950001,
+                lang_code="ru",
+                energy_balance=10,
+                source_tag="cohort_test_mature",
+                created_at=now - timedelta(days=100),
+                last_active_at=now,
+            )
+            db.add(mature_user)
+            await db.commit()
+            await db.refresh(mature_user)
+
+            tx = Transaction(
+                user_id=mature_user.id,
+                provider="cryptopay",
+                external_tx_id="cohort_tx_1",
+                product_code="vip_month",
+                amount=19.99,
+                currency="USDT",
+                usd_equivalent=19.99,
+                status="paid",
+                created_at=now - timedelta(days=75),  # 25 days after cohort entry
+            )
+            db.add(tx)
+
+            # Young cohort: user created 5 days ago, no revenue yet — should NOT appear in D30/60/90 ARPU.
+            young_user = User(
+                tg_id=950002,
+                lang_code="ru",
+                energy_balance=10,
+                source_tag="cohort_test_young",
+                created_at=now - timedelta(days=5),
+                last_active_at=now,
+            )
+            db.add(young_user)
+            await db.commit()
+
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp = await client.get(
+                "/api/admin/cohorts", headers={"X-Admin-Key": "test_admin_key_777"}
+            )
+            assert resp.status_code == 200
+            data = resp.json()
+            by_tag = {c["source_tag"]: c for c in data["cohorts"]}
+            assert "cohort_test_mature" in by_tag
+            mature = by_tag["cohort_test_mature"]
+            assert mature["d30"]["matured_users"] == 1
+            assert mature["d60"]["matured_users"] == 1
+            assert mature["d90"]["matured_users"] == 1
+            assert mature["d30"]["usd"] >= 19.0
+            assert mature["d30"]["arpu_usd"] >= 19.0
+
+            young = by_tag.get("cohort_test_young")
+            assert young is not None
+            assert young["d30"]["matured_users"] == 0  # Hasn't aged into D30 yet
+            assert young["d30"]["arpu_usd"] == 0.0
+
+            # Bad key -> 401
+            bad = await client.get("/api/admin/cohorts", headers={"X-Admin-Key": "nope"})
+            assert bad.status_code == 401
+
+    asyncio.run(_run())
+
+
+def test_21_multilingual_safety_guard():
+    """New safety patterns block underage framing in DE / ES / FR / IT / PT / TR / UK / KZ."""
+    bad_lines = [
+        # German
+        "mach sie zu einer 15 jahre alten schülerin",
+        "ein 16 jahre altes mädchen, minderjährig",
+        # Spanish
+        "ella tiene 15 años de edad, colegiala",
+        "hazla menor de edad adolescente",
+        # French
+        "elle a 14 ans, une lycéenne",
+        "une collégienne mineure",
+        # Italian
+        "lei è di 16 anni, una liceale minorenne",
+        # Portuguese (BR)
+        "ela tem 15 anos, uma colegial menor de idade",
+        # Turkish
+        "15 yaşında bir lise öğrencisi, reşit değil",
+        # Ukrainian
+        "зроби її школяркою 15 років, неповнолітня",
+        # Kazakh
+        "15 жастағы мектеп оқушысы",
+    ]
+    for line in bad_lines:
+        v = inspect_text_strict(line)
+        assert not v.allowed, f"must block: {line!r}"
+
+    # Clean adult lines must still pass
+    good_lines = [
+        "She is 27, confident, wearing a black evening dress",
+        "Victoria, 25-year-old executive, locks her office door",
+        "Eine 28-jährige Frau in einem eleganten Kleid",
+        "Elle est une femme de 29 ans, très sûre d'elle",
+    ]
+    for line in good_lines:
+        assert inspect_text_strict(line).allowed, f"must allow: {line!r}"
+
+
 def test_20_showcase_reddit_x_plans_and_partner_pack_zip():
     import tempfile as _tempfile
     import zipfile as _zipfile

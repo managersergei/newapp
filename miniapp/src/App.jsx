@@ -18,6 +18,22 @@ async function apiFetch(path, options = {}) {
   return data;
 }
 
+const POSE_LABELS_RU = {
+  mirror_selfie: "Зеркальное селфи",
+  bed_pov: "POV с кровати",
+  steamy_shower: "Запотевший душ",
+  night_window: "Панорамное окно ночью",
+  backseat_night: "Заднее сиденье ночью",
+};
+const OUTFIT_LABELS_RU = {
+  current: "Текущая одежда",
+  black_sheer_lace: "Чёрное кружево",
+  oversized_shirt: "Расстёгнутая рубашка",
+  bath_towel: "Полотенце",
+  silk_robe: "Шёлковый халат",
+  evening_dress: "Вечернее платье",
+};
+
 export default function App() {
   const initialTab = new URLSearchParams(window.location.search).get("tab") || "gallery";
   const [tab, setTab] = useState(initialTab);
@@ -27,6 +43,15 @@ export default function App() {
   const [chatInput, setChatInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
+
+  const [streak, setStreak] = useState(null);
+  const [memories, setMemories] = useState([]);
+  const [newMemoryText, setNewMemoryText] = useState("");
+  const [pinNewMemory, setPinNewMemory] = useState(false);
+  const [poseCatalog, setPoseCatalog] = useState({ poses: [], outfits: [] });
+  const [selectedPose, setSelectedPose] = useState("");
+  const [selectedOutfit, setSelectedOutfit] = useState("");
+  const [collection, setCollection] = useState(null);
 
   const [customForm, setCustomForm] = useState({
     name: "",
@@ -59,11 +84,40 @@ export default function App() {
     }
   };
 
+  const refreshStreak = async () => {
+    try {
+      setStreak(await apiFetch("/api/tma/daily"));
+    } catch (err) {
+      // soft-fail: streak is a nice-to-have, not a blocker
+    }
+  };
+
+  const refreshMemories = async () => {
+    try {
+      const data = await apiFetch("/api/tma/memories");
+      setMemories(data.memories || []);
+    } catch (err) {
+      // soft-fail
+    }
+  };
+
+  const refreshPoseCatalog = async () => {
+    try {
+      const data = await apiFetch("/api/tma/vault/pose-catalog");
+      setPoseCatalog({ poses: data.poses || [], outfits: data.outfits || [] });
+    } catch (err) {
+      // soft-fail
+    }
+  };
+
   useEffect(() => {
     tg?.ready?.();
     tg?.expand?.();
     refreshBootstrap();
     refreshVault();
+    refreshStreak();
+    refreshMemories();
+    refreshPoseCatalog();
   }, []);
 
   const handleSelectPersona = async (slug, sceneSlug = "default") => {
@@ -85,11 +139,26 @@ export default function App() {
     }
   };
 
-  const handleSendChat = async (e) => {
-    e.preventDefault();
-    if (!chatInput.trim() || busy) return;
-    const text = chatInput.trim();
-    setChatInput("");
+  const applyAssistantMessage = (res) => {
+    setChatLog((prev) => [
+      ...prev,
+      {
+        role: "assistant",
+        text: res.reply,
+        msg_id: res.assistant_message_id,
+        mood: res.mood,
+        choices: res.suggested_choices || [],
+        thought: res.inner_thought || null,
+        has_thought: !!res.has_hidden_thought,
+        thought_revealed: !!res.thought_revealed,
+        thought_cost: res.thought_cost_energy ?? 1,
+        photo: res.photo || null,
+      },
+    ]);
+  };
+
+  const postChatMessage = async (text) => {
+    if (!text.trim() || busy) return;
     setChatLog((prev) => [...prev, { role: "user", text }]);
     setBusy(true);
     try {
@@ -97,8 +166,88 @@ export default function App() {
         method: "POST",
         body: JSON.stringify({ message: text }),
       });
-      setChatLog((prev) => [...prev, { role: "assistant", text: res.reply }]);
-      await refreshBootstrap();
+      applyAssistantMessage(res);
+      await Promise.all([refreshBootstrap(), refreshVault(), refreshStreak(), refreshMemories()]);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendChat = async (e) => {
+    e.preventDefault();
+    const text = chatInput.trim();
+    if (!text) return;
+    setChatInput("");
+    await postChatMessage(text);
+  };
+
+  const handleActChoice = (choiceText) => postChatMessage(choiceText);
+
+  const handleRevealThought = async (msgId) => {
+    if (!msgId || busy) return;
+    setBusy(true);
+    try {
+      const res = await apiFetch("/api/tma/reveal-thought", {
+        method: "POST",
+        body: JSON.stringify({ message_id: msgId }),
+      });
+      setChatLog((prev) =>
+        prev.map((m) =>
+          m.msg_id === msgId ? { ...m, thought: res.inner_thought, thought_revealed: true } : m
+        )
+      );
+      setBoot((prev) => (prev ? { ...prev, user: { ...prev.user, energy_balance: res.energy_balance } } : prev));
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleClaimStreak = async () => {
+    setBusy(true);
+    try {
+      const res = await apiFetch("/api/tma/daily", { method: "POST" });
+      if (res.claimed) {
+        showToast(`+${res.reward_energy} Energy · ${res.streak_days} день серии`);
+      } else {
+        showToast("Уже забрал сегодня");
+      }
+      await Promise.all([refreshStreak(), refreshBootstrap()]);
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddMemory = async (e) => {
+    e.preventDefault();
+    const text = newMemoryText.trim();
+    if (!text) return;
+    setBusy(true);
+    try {
+      await apiFetch("/api/tma/memories", {
+        method: "POST",
+        body: JSON.stringify({ fact_text: text, pin: pinNewMemory }),
+      });
+      setNewMemoryText("");
+      setPinNewMemory(false);
+      await refreshMemories();
+    } catch (err) {
+      showToast(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteMemory = async (id) => {
+    setBusy(true);
+    try {
+      await apiFetch(`/api/tma/memories/${id}`, { method: "DELETE" });
+      await refreshMemories();
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -146,9 +295,15 @@ export default function App() {
   const handleRequestVaultPhoto = async () => {
     setBusy(true);
     try {
-      await apiFetch("/api/tma/vault/generate-preview", { method: "POST" });
+      const res = await apiFetch("/api/tma/vault/generate-preview", {
+        method: "POST",
+        body: JSON.stringify({ pose: selectedPose || null, outfit: selectedOutfit || null }),
+      });
+      setCollection(res.collection || null);
       await refreshVault();
-      showToast("Новое приватное фото добавлено в Vault");
+      showToast(
+        `Добавлено в Vault · Коллекция ${res.collection?.unlocked || 0}/${res.collection?.total || 0}`
+      );
     } catch (err) {
       showToast(err.message);
     } finally {
@@ -225,11 +380,62 @@ export default function App() {
                     Напиши ей прямо здесь или перейди в основной чат Telegram для голосовых с дыханием.
                   </div>
                 ) : (
-                  chatLog.map((m, idx) => (
-                    <div key={idx} className={`bubble ${m.role === "user" ? "bubble-him" : "bubble-her"}`}>
-                      {m.text}
-                    </div>
-                  ))
+                  chatLog.map((m, idx) => {
+                    if (m.role === "user") {
+                      return (
+                        <div key={idx} className="bubble bubble-him">
+                          {m.text}
+                        </div>
+                      );
+                    }
+                    return (
+                      <React.Fragment key={idx}>
+                        <div className="bubble bubble-her">
+                          {m.text}
+                          {m.mood && <span className="mood-badge">Настроение: {m.mood}</span>}
+                          {m.thought_revealed && m.thought && (
+                            <div className="thought-reveal"><em>{m.thought}</em></div>
+                          )}
+                        </div>
+                        {m.photo && (
+                          <div className="chat-photo-card">
+                            <img src={m.photo.image_url} alt={m.photo.caption} />
+                            {!m.photo.is_unlocked && (
+                              <button
+                                className="btn"
+                                style={{ marginTop: "8px", padding: "8px", fontSize: "12px" }}
+                                onClick={() => handleCheckout("photo_unlock", "tg_stars", m.photo.id)}
+                              >
+                                Открыть ({m.photo.star_price} Stars)
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        {(m.choices?.length > 0 || (m.has_thought && !m.thought_revealed)) && (
+                          <div className="assistant-tools">
+                            {m.choices?.length > 0 && (
+                              <div className="chips-row">
+                                {m.choices.map((c, i) => (
+                                  <button key={i} type="button" className="chip" onClick={() => handleActChoice(c)}>
+                                    {c}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            {m.has_thought && !m.thought_revealed && m.msg_id && (
+                              <button
+                                type="button"
+                                className="chip chip-thought"
+                                onClick={() => handleRevealThought(m.msg_id)}
+                              >
+                                🫦 Прочитать её мысли {m.thought_cost === 0 ? "(бесплатно)" : "(1 Energy)"}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </React.Fragment>
+                    );
+                  })
                 )}
               </div>
               <form className="chat-input-row" onSubmit={handleSendChat}>
@@ -316,6 +522,72 @@ export default function App() {
             </div>
           </div>
 
+          {streak && (
+            <div className="card-panel" style={{ marginTop: "14px" }}>
+              <div className="persona-header">
+                <strong>Ежедневная серия</strong>
+                <span className="persona-archetype">
+                  {streak.streak_days} дн. · Лучшая {streak.streak_best}
+                </span>
+              </div>
+              <p className="persona-bio" style={{ marginBottom: "10px" }}>
+                Завтра: +{streak.next_reward_energy} Energy
+                {streak.next_reward_is_day7_tease ? " + бесплатный Tease!" : ""}
+              </p>
+              <button
+                className={`btn ${streak.can_claim_today ? "" : "btn-secondary"}`}
+                disabled={busy || !streak.can_claim_today}
+                onClick={handleClaimStreak}
+              >
+                {streak.can_claim_today ? "Забрать награду" : "Уже забрал сегодня"}
+              </button>
+            </div>
+          )}
+
+          <div className="card-panel" style={{ marginTop: "14px" }}>
+            <div className="persona-header">
+              <strong>Дневник памяти</strong>
+            </div>
+            <p className="persona-bio">
+              Что она помнит о тебе. Закреплённые факты всегда попадают в её ответы.
+            </p>
+            <form className="memory-form" onSubmit={handleAddMemory}>
+              <input
+                className="input"
+                placeholder="например: «я живу в Берлине и работаю архитектором»"
+                value={newMemoryText}
+                maxLength={400}
+                onChange={(e) => setNewMemoryText(e.target.value)}
+              />
+              <label className="memory-pin-toggle">
+                <input
+                  type="checkbox"
+                  checked={pinNewMemory}
+                  onChange={(e) => setPinNewMemory(e.target.checked)}
+                />
+                Закрепить
+              </label>
+              <button className="btn" type="submit" disabled={busy} style={{ width: "auto", padding: "10px 16px" }}>
+                Добавить факт
+              </button>
+            </form>
+            <div className="memory-list">
+              {memories.length === 0 ? (
+                <p className="persona-bio">Пока ничего не сохранено. Поболтай с ней или добавь факт вручную.</p>
+              ) : (
+                memories.map((m) => (
+                  <div key={m.id} className="memory-row">
+                    <span className="memory-pin">{m.is_pinned ? "📌" : ""}</span>
+                    <span className="memory-text">{m.fact_text}</span>
+                    <button className="memory-del" onClick={() => handleDeleteMemory(m.id)}>
+                      ✕
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
           <h3 className="section-title" style={{ fontSize: "16px", marginTop: "18px" }}>
             Виртуальные подарки (Мгновенный буст XP + сцена)
           </h3>
@@ -342,9 +614,53 @@ export default function App() {
           <p className="section-sub">
             Защищённый приватный сейф: здесь хранятся все разблокированные фото без цензуры App Store с сохранением лица героини.
           </p>
-          <button className="btn" disabled={busy} onClick={handleRequestVaultPhoto}>
-            Запросить новое приватное селфи сейчас
-          </button>
+
+          {(poseCatalog.poses.length > 0 || poseCatalog.outfits.length > 0) && (
+            <div className="card-panel">
+              <div className="persona-header">
+                <strong>Режиссёр ракурсов и образов</strong>
+                {collection && (
+                  <span className="persona-archetype">
+                    Коллекция: {collection.unlocked}/{collection.total}
+                  </span>
+                )}
+              </div>
+              <div className="director-row">
+                <span className="director-label">Поза:</span>
+                {poseCatalog.poses.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    className={`chip ${selectedPose === p ? "chip-active" : ""}`}
+                    onClick={() => setSelectedPose(selectedPose === p ? "" : p)}
+                  >
+                    {POSE_LABELS_RU[p] || p}
+                  </button>
+                ))}
+              </div>
+              <div className="director-row">
+                <span className="director-label">Наряд:</span>
+                {poseCatalog.outfits.map((o) => (
+                  <button
+                    key={o}
+                    type="button"
+                    className={`chip ${selectedOutfit === o ? "chip-active" : ""}`}
+                    onClick={() => setSelectedOutfit(selectedOutfit === o ? "" : o)}
+                  >
+                    {OUTFIT_LABELS_RU[o] || o}
+                  </button>
+                ))}
+              </div>
+              <button className="btn" disabled={busy} onClick={handleRequestVaultPhoto}>
+                Запросить новое приватное селфи сейчас
+              </button>
+            </div>
+          )}
+          {poseCatalog.poses.length === 0 && (
+            <button className="btn" disabled={busy} onClick={handleRequestVaultPhoto}>
+              Запросить новое приватное селфи сейчас
+            </button>
+          )}
 
           <div className="vault-grid">
             {vaultItems.map((item) => (

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import hmac
-from typing import Any, Dict, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import func, select
@@ -129,6 +130,89 @@ async def get_admin_dashboard_metrics(db: AsyncSession = Depends(get_db)) -> Dic
             "banned_users": int(banned_users),
         },
     }
+
+
+@router.get("/cohorts", dependencies=[Depends(require_admin_key)])
+async def get_cohort_ltv_panel(db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    """D30/D60/D90 cumulative USD revenue per source_tag cohort.
+
+    Cohort date = user.created_at (first touch). Aging buckets measure days since created_at.
+    Revenue attribution runs through Transaction.user_id -> User.source_tag.
+    """
+    now = datetime.now(timezone.utc)
+
+    # One query joins everything once; we aggregate in Python to avoid dialect-specific window funcs.
+    rows = (
+        await db.execute(
+            select(
+                func.coalesce(User.source_tag, "organic"),
+                User.id,
+                User.created_at,
+                Transaction.usd_equivalent,
+                Transaction.created_at,
+            )
+            .select_from(User)
+            .outerjoin(
+                Transaction,
+                (Transaction.user_id == User.id) & (Transaction.status == "paid"),
+            )
+        )
+    ).all()
+
+    # tag -> { user_id -> {"created_at": datetime, "age_days": int, "revenue_by_age": [(age_days, usd)]} }
+    cohorts: Dict[str, Dict[int, Dict[str, Any]]] = {}
+    for tag, user_id, user_created, tx_usd, tx_created in rows:
+        if user_created is None:
+            continue
+        user_created_dt = user_created if user_created.tzinfo else user_created.replace(tzinfo=timezone.utc)
+        user_age_days = int((now - user_created_dt).total_seconds() / 86400)
+        bucket = cohorts.setdefault(tag, {})
+        entry = bucket.setdefault(
+            user_id,
+            {"created_at": user_created_dt, "age_days": user_age_days, "revenue_by_age": []},
+        )
+        if tx_usd is not None and tx_created is not None:
+            tx_created_dt = tx_created if tx_created.tzinfo else tx_created.replace(tzinfo=timezone.utc)
+            revenue_age = int((tx_created_dt - user_created_dt).total_seconds() / 86400)
+            if revenue_age >= 0:
+                entry["revenue_by_age"].append((revenue_age, float(tx_usd)))
+
+    def _cumulative_within(entries: List[Dict[str, Any]], window_days: int) -> tuple[float, int]:
+        """Sum USD revenue from users whose age >= window_days, counted only up to day `window_days`.
+
+        Returns (cumulative_usd, matured_user_count). An "empty but matured" cohort still returns 0 USD.
+        """
+        matured = [e for e in entries if e["age_days"] >= window_days]
+        usd_sum = 0.0
+        for e in matured:
+            for age, usd in e["revenue_by_age"]:
+                if age <= window_days:
+                    usd_sum += usd
+        return round(usd_sum, 2), len(matured)
+
+    out: List[Dict[str, Any]] = []
+    for tag, by_user in cohorts.items():
+        entries = list(by_user.values())
+        total_users = len(entries)
+        if total_users == 0:
+            continue
+        d30_usd, d30_matured = _cumulative_within(entries, 30)
+        d60_usd, d60_matured = _cumulative_within(entries, 60)
+        d90_usd, d90_matured = _cumulative_within(entries, 90)
+        d30_arpu = round(d30_usd / d30_matured, 3) if d30_matured > 0 else 0.0
+        d60_arpu = round(d60_usd / d60_matured, 3) if d60_matured > 0 else 0.0
+        d90_arpu = round(d90_usd / d90_matured, 3) if d90_matured > 0 else 0.0
+        out.append(
+            {
+                "source_tag": tag,
+                "cohort_users": total_users,
+                "d30": {"matured_users": d30_matured, "usd": d30_usd, "arpu_usd": d30_arpu},
+                "d60": {"matured_users": d60_matured, "usd": d60_usd, "arpu_usd": d60_arpu},
+                "d90": {"matured_users": d90_matured, "usd": d90_usd, "arpu_usd": d90_arpu},
+            }
+        )
+    out.sort(key=lambda r: r["cohort_users"], reverse=True)
+    return {"generated_at_utc": now.isoformat(), "cohorts": out}
 
 
 @router.post("/trigger-reengagement", dependencies=[Depends(require_admin_key)])

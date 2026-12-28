@@ -152,16 +152,33 @@ Raw 18+ pixels never reach `sendPaidMedia` or the showcase channel. Full-resolut
 
 | Role | Launch-blocker? | Count of follow-ups |
 |---|---|---|
-| QA | ❌ no | 1 (Alembic migration before Postgres deploy) |
-| Security | ❌ no | 1 (tighten init_data max_age) |
+| QA | ❌ no | 1 (Alembic migration before Postgres deploy) ✅ **CLOSED** |
+| Security | ❌ no | 1 (tighten init_data max_age) ✅ **CLOSED** |
 | ToS | ❌ no | 0 |
-| Safety Red-Team | ❌ no | 1 (more non-RU/EN slang patterns) |
-| Growth | ❌ no | 1 (cohort LTV panel in /admin) |
-| UX | ❌ no | 4 (miniapp UI parity for chips/streak/memory/pose) |
-| Competitor | ❌ no | 1 (voice-note threads if Kindroid ships live voice) |
-| Copywriter | ❌ no | 1 (A/B test Reddit headline hook styles) |
+| Safety Red-Team | ❌ no | 1 (more non-RU/EN slang patterns) ✅ **CLOSED** |
+| Growth | ❌ no | 1 (cohort LTV panel in /admin) ✅ **CLOSED** |
+| UX | ❌ no | 4 (miniapp UI parity for chips/streak/memory/pose) ✅ **CLOSED** |
+| Competitor | ❌ no | 1 (voice-note threads if Kindroid ships live voice) — deferred-by-decision |
+| Copywriter | ❌ no | 1 (A/B test Reddit headline hook styles) ✅ **CLOSED** |
 
-**Total**: 10 follow-ups, 0 blockers. Ship as scheduled.
+**Total**: 10 follow-ups — 9 closed, 1 deferred by design. 0 blockers.
+**23/23 E2E tests pass** after the follow-up sweep.
+
+### Follow-up closure log (post-launch pass)
+
+- [x] **QA #1** Alembic migrations — `alembic.ini` + `migrations/env.py` wired to `app.db.models.Base.metadata`; baseline revision `e5eab5c3b67c` creates all 8 tables from an empty DB; round-trip verified; `migrations/README` documents the `stamp head` path for pre-alembic deployments.
+- [x] **Security #2** `init_data_max_age_seconds=300` setting added to `config.py`; `auth.py` enforces it in prod only (dev/tests keep deterministic auth_date pinning).
+- [x] **Safety #3** `_BANNED_LATIN_EXTRA_PATTERNS` adds age/schoolgirl stems for DE, ES, FR, IT, PT, TR; `_BANNED_CYRILLIC_PATTERNS` extended with UK and KZ. `test_21_multilingual_safety_guard` locks the 11 bad / 4 good lines.
+- [x] **Growth #4** `GET /api/admin/cohorts` endpoint returns D30/D60/D90 cohort revenue + ARPU per `source_tag`, matured-user count attached per bucket. Admin UI renders a new card below the existing cohort table. `test_23_admin_cohort_ltv_endpoint` seeds a 100-day + 5-day user and asserts the matured/unmatured math.
+- [x] **UX #5** Both the shipped bundle `app/static/miniapp/app.js` and the React source `miniapp/src/App.jsx` now render:
+      - mood badge + plot-choice chips row below every assistant bubble
+      - "🫦 Read her mind" button that calls `/api/tma/reveal-thought` and inlines the thought
+      - Daily Streak widget in the Intimacy tab (claim button gates on `can_claim_today`)
+      - Memory Journal CRUD in the Intimacy tab (pin toggle, inline delete)
+      - Pose & Wardrobe Director in the Vault tab with collection counter
+      - Store cards light up with `most_popular`, `one_time_only`, and `anchor` badges from the bootstrap catalog
+- [x] **Copywriter #8** `HEADLINE_VARIANTS_{RU,EN}` restructured into `first_person` + `question_hook` buckets with 3 variants each. `build_reddit_plan` deterministically alternates styles per day and rotates within subs; `test_22_reddit_copy_ab_diversity` locks both A/B buckets appearing, ≤300-char titles, partner-ID propagation, and no twin adjacent-day headlines per sub.
+- [ ] **Competitor #7** Voice-note threads — gated on Kindroid shipping voice-to-voice live calls; nothing to build until that signal lands.
 
 ---
 

@@ -219,3 +219,10 @@ Living plan. Updated as work lands. Source of truth for what's done, what's next
 - [x] Post-dev §4.2 — `traffic_infra/accounts_farm/` built: ProxyPool + CreativeRotationTracker + warmup_schedules.json + posting_slots.json + antidetect_profiles.md + README (10 commandments)
 - [x] Post-dev §4.3 — expanded sources research: `docs/COMPETITOR_RADAR_LOG.md` (13-feature benchmark vs Candy/Kindroid/Nomi/Janitor/Secret Stars + pricing tiers + hook archetypes) + `traffic_infra/publishers/EXPANDED_SOURCES.md` (15-channel playbook, Tier A→D, kill criteria)
 - [x] Post-dev §4.1 + §4.4 — multi-role validation: `docs/VALIDATION_REPORT.md` with 8-role adversarial pass (QA, Security, ToS, Safety Red-Team, Growth, UX, Competitor, Copywriter). Verdict: SHIP READY — 0 blockers, 10 follow-ups backlogged.
+- [x] Follow-up sweep: 9/10 closed, 1 deferred by design (voice-note threads — gated on Kindroid live voice). 23/23 E2E tests pass.
+  - QA#1 Alembic baseline + round-trip (revision `e5eab5c3b67c`)
+  - Security#2 `init_data_max_age_seconds=300` enforced in production
+  - Safety#3 Multilingual slang patterns (DE/ES/FR/IT/PT/TR/UK/KZ) + `test_21`
+  - Growth#4 `/api/admin/cohorts` D30/D60/D90 endpoint + admin UI card + `test_23`
+  - UX#5 Miniapp UI parity in BOTH `app/static/miniapp/app.js` and `miniapp/src/App.jsx` (chips + mood + read-her-mind + streak widget + memory journal + pose/wardrobe director + store badges)
+  - Copy#8 Reddit A/B copy with `first_person` + `question_hook` buckets, 6 variants/scene, deterministic rotation + `test_22`

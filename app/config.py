@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     webhook_secret: str = "velvet_webhook_secret_change_me"
     admin_api_key: str = "velvet_admin_secret_change_me"
     allow_dev_webapp_auth: bool = True
+    # Max age of a Telegram Mini App initData payload (in seconds). Only enforced in production.
+    # 300 seconds = 5 minutes — lines up with Telegram's own WebApp init signing window and kills replay
+    # of a stolen initData string pulled out of a victim's device inspector.
+    init_data_max_age_seconds: int = 300
 
     # Two-Tier Vault Shield: keeps sendPaidMedia App-Store/Fragment safe while serving 18+ in TMA Vault
     safe_stars_mode: bool = True
