@@ -4,6 +4,8 @@ import asyncio
 import hmac
 import json
 import logging
+import os
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 from typing import Any, Dict, Optional
 
@@ -126,6 +128,18 @@ async def health_check() -> Dict[str, Any]:
     }
 
 
+@app.get("/", response_class=HTMLResponse)
+async def landing() -> HTMLResponse:
+    """Public landing page at the root — SEO + direct hits."""
+    landing_path = Path(__file__).resolve().parent / "static" / "landing" / "index.html"
+    if landing_path.exists():
+        return HTMLResponse(landing_path.read_text(encoding="utf-8"))
+    return HTMLResponse(
+        "<h1>VelvetPulse</h1><p>Открой в Telegram: "
+        "<a href='https://t.me/the_velvetpulse_bot'>@the_velvetpulse_bot</a></p>"
+    )
+
+
 @app.post("/webhooks/telegram")
 async def telegram_webhook(
     request: Request,
@@ -156,21 +170,47 @@ async def cryptopay_webhook(
 ) -> Dict[str, Any]:
     raw_body = await request.body()
     if not verify_cryptopay_signature(raw_body, crypto_pay_api_signature or ""):
-        raise HTTPException(status_code=401, detail="Invalid CryptoPay signature")
+        # Fail-loudly: an unsigned or mis-signed POST hit our money endpoint. Credit nothing.
+        logger.error(
+            "VELVETPULSE_PAYMENT_ALERT cryptopay_webhook_bad_signature bytes=%d sig_present=%s",
+            len(raw_body),
+            bool(crypto_pay_api_signature),
+        )
+        raise HTTPException(status_code=403, detail="Invalid CryptoPay signature")
 
-    body = json.loads(raw_body.decode("utf-8"))
+    try:
+        body = json.loads(raw_body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        logger.error("VELVETPULSE_PAYMENT_ALERT cryptopay_webhook_malformed_body: %s", exc)
+        raise HTTPException(status_code=400, detail="Malformed body") from exc
+
     if body.get("update_type") != "invoice_paid":
         return {"ok": True, "ignored": True}
 
     invoice = body.get("payload") or {}
-    custom = json.loads(invoice.get("payload") or "{}")
-    user_id = int(custom["user_id"])
-    product_code = str(custom["product_code"])
-    vault_media_id = custom.get("vault_media_id")
+    try:
+        custom = json.loads(invoice.get("payload") or "{}")
+        user_id = int(custom["user_id"])
+        product_code = str(custom["product_code"])
+        vault_media_id = custom.get("vault_media_id")
+    except (ValueError, KeyError, TypeError) as exc:
+        logger.error(
+            "VELVETPULSE_PAYMENT_ALERT cryptopay_webhook_missing_fields invoice_id=%s err=%s",
+            invoice.get("invoice_id"),
+            exc,
+        )
+        raise HTTPException(status_code=400, detail="Missing/invalid custom payload") from exc
 
     async with AsyncSessionLocal() as db:
         user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
         if user is None:
+            # Orphan webhook: paid invoice came in but we have no user row.
+            logger.error(
+                "VELVETPULSE_PAYMENT_ALERT cryptopay_orphan_user user_id=%s invoice_id=%s amount=%s",
+                user_id,
+                invoice.get("invoice_id"),
+                invoice.get("amount"),
+            )
             raise HTTPException(status_code=404, detail="User not found")
         outcome = await settle_paid_transaction(
             db=db,
@@ -193,23 +233,44 @@ async def sbp_webhook(
 ) -> Dict[str, Any]:
     raw_body = await request.body()
     if not verify_sbp_webhook_signature(raw_body, x_sbp_signature or ""):
-        raise HTTPException(status_code=401, detail="Invalid SBP webhook signature")
+        logger.error(
+            "VELVETPULSE_PAYMENT_ALERT sbp_webhook_bad_signature bytes=%d sig_present=%s",
+            len(raw_body),
+            bool(x_sbp_signature),
+        )
+        raise HTTPException(status_code=403, detail="Invalid SBP webhook signature")
 
-    data = json.loads(raw_body.decode("utf-8"))
+    try:
+        data = json.loads(raw_body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        logger.error("VELVETPULSE_PAYMENT_ALERT sbp_webhook_malformed_body: %s", exc)
+        raise HTTPException(status_code=400, detail="Malformed body") from exc
+
     if data.get("status") != "paid":
         return {"ok": True, "ignored": True}
 
     order_id = str(data["order_id"])
     parts = order_id.split("_")
     if len(parts) < 5:
+        logger.error("VELVETPULSE_PAYMENT_ALERT sbp_malformed_order_id order_id=%r", order_id)
         raise HTTPException(status_code=400, detail="Malformed SBP order_id")
-    user_id = int(parts[1])
-    vault_raw = int(parts[-2])
+    try:
+        user_id = int(parts[1])
+        vault_raw = int(parts[-2])
+    except ValueError as exc:
+        logger.error("VELVETPULSE_PAYMENT_ALERT sbp_unparseable_order_id order_id=%r: %s", order_id, exc)
+        raise HTTPException(status_code=400, detail="Malformed SBP order_id") from exc
     product_code = "_".join(parts[2:-2])
 
     async with AsyncSessionLocal() as db:
         user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
         if user is None:
+            logger.error(
+                "VELVETPULSE_PAYMENT_ALERT sbp_orphan_user user_id=%s order_id=%s amount=%s",
+                user_id,
+                order_id,
+                data.get("amount_rub"),
+            )
             raise HTTPException(status_code=404, detail="User not found")
         outcome = await settle_paid_transaction(
             db=db,
@@ -256,3 +317,266 @@ async def serve_miniapp(rest_of_path: str = ""):
     if index_file.exists():
         return FileResponse(index_file, media_type="text/html")
     return HTMLResponse("<h3>Mini App bundle not built yet.</h3>", status_code=200)
+
+
+# =========================================================================
+# Public ops surfaces: /metrics, /go/<code>, legal pages, robots, sitemap.
+# All read-only, no auth, safe to expose to the internet.
+# =========================================================================
+
+from fastapi.responses import PlainTextResponse, RedirectResponse  # noqa: E402
+
+from app.core import analytics as _analytics  # noqa: E402
+from app.core import errors as _errors  # noqa: E402
+
+_errors.install_fastapi_exception_handler(app)
+
+LEGAL_DIR = BASE_DIR / "app" / "static" / "legal"
+
+
+def _public_base() -> str:
+    base = os.environ.get("PUBLIC_BASE_URL", "").strip()
+    if base:
+        return base.rstrip("/")
+    if settings.webapp_public_url:
+        return settings.webapp_public_url.rstrip("/").rsplit("/app", 1)[0]
+    return ""
+
+
+@app.get("/metrics", response_class=PlainTextResponse)
+async def prometheus_metrics() -> str:
+    """Prometheus text exposition v0. Scrape with no auth — only counts, no PII."""
+    from sqlalchemy import func, select as _select
+
+    from app.db.models import (
+        Message as _Msg,
+        SafetyIncident as _SI,
+        Transaction as _Tx,
+        User as _U,
+        VaultMedia as _VM,
+    )
+
+    lines: list[str] = []
+    async with AsyncSessionLocal() as db:
+        total_users = (await db.execute(_select(func.count(_U.id)))).scalar_one()
+        banned = (await db.execute(_select(func.count(_U.id)).where(_U.is_banned.is_(True)))).scalar_one()
+        paid_tx = (
+            await db.execute(_select(func.count(_Tx.id)).where(_Tx.status == "paid"))
+        ).scalar_one()
+        net_usd = (
+            await db.execute(
+                _select(func.coalesce(func.sum(_Tx.usd_equivalent), 0.0)).where(_Tx.status == "paid")
+            )
+        ).scalar_one()
+        total_msgs = (await db.execute(_select(func.count(_Msg.id)))).scalar_one()
+        total_photos = (await db.execute(_select(func.count(_VM.id)))).scalar_one()
+        unlocked = (
+            await db.execute(_select(func.count(_VM.id)).where(_VM.is_unlocked.is_(True)))
+        ).scalar_one()
+        safety = (await db.execute(_select(func.count(_SI.id)))).scalar_one()
+
+    def _m(name: str, help_: str, value: float, type_: str = "gauge") -> None:
+        lines.append(f"# HELP {name} {help_}")
+        lines.append(f"# TYPE {name} {type_}")
+        lines.append(f"{name} {value}")
+
+    _m("velvetpulse_users_total", "Total registered users", float(total_users))
+    _m("velvetpulse_users_banned", "Banned users", float(banned))
+    _m("velvetpulse_transactions_paid_total", "Paid transactions", float(paid_tx), "counter")
+    _m("velvetpulse_revenue_usd_net", "Net USD-equivalent revenue booked", float(net_usd))
+    _m("velvetpulse_messages_total", "All messages (user+assistant)", float(total_msgs), "counter")
+    _m("velvetpulse_vault_photos_total", "Generated vault photos", float(total_photos), "counter")
+    _m("velvetpulse_vault_photos_unlocked", "Unlocked vault photos", float(unlocked), "counter")
+    _m("velvetpulse_safety_incidents_total", "Safety filter triggers", float(safety), "counter")
+
+    by_event = _analytics.summarise_by_event(window_hours=24)
+    for ev, cnt in sorted(by_event.items()):
+        lines.append(f'velvetpulse_events_24h{{event="{ev}"}} {cnt}')
+    lines.append("")
+    return "\n".join(lines)
+
+
+@app.get("/go/{code}")
+async def partner_short_link(code: str) -> RedirectResponse:
+    """Partner short link. ``/go/<code>`` -> ``t.me/<bot>?start=ref_<code>``.
+
+    Also fires an analytics event so partner link clicks show up in /admin/events.
+    """
+    code_clean = "".join(c for c in code if c.isalnum() or c in "_-")[:32]
+    if not code_clean:
+        raise HTTPException(status_code=400, detail="bad code")
+    try:
+        await _analytics.log_event("partner_shared", source="short_link", code=code_clean)
+    except Exception:
+        pass
+    target = f"https://t.me/{settings.bot_username}?start=ref_{code_clean}"
+    return RedirectResponse(url=target, status_code=302)
+
+
+@app.get("/privacy", response_class=HTMLResponse, response_model=None)
+async def legal_privacy():
+    f = LEGAL_DIR / "privacy.html"
+    if f.exists():
+        return FileResponse(f, media_type="text/html")
+    return HTMLResponse("<h1>Privacy</h1><p>Policy page is being prepared.</p>", status_code=200)
+
+
+@app.get("/terms", response_class=HTMLResponse, response_model=None)
+async def legal_terms():
+    f = LEGAL_DIR / "terms.html"
+    if f.exists():
+        return FileResponse(f, media_type="text/html")
+    return HTMLResponse("<h1>Terms</h1><p>Terms page is being prepared.</p>", status_code=200)
+
+
+@app.get("/2257", response_class=HTMLResponse, response_model=None)
+async def legal_2257():
+    """US 18 U.S.C. § 2257 record-keeping compliance statement (AI-generated imagery).
+
+    We produce no imagery depicting real human performers — every character is a
+    synthetic persona generated by a text-to-image diffusion model. This page
+    documents the non-applicability of §2257 to synthetic content while making
+    our 21+ gate, Safety Policy and content provenance explicit.
+    """
+    f = LEGAL_DIR / "2257.html"
+    if f.exists():
+        return FileResponse(f, media_type="text/html")
+    return HTMLResponse("<h1>18 U.S.C. § 2257 Statement</h1><p>Statement is being prepared.</p>", status_code=200)
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+async def robots_txt() -> str:
+    base = _public_base()
+    sitemap_line = f"Sitemap: {base}/sitemap.xml\n" if base else ""
+    return (
+        "User-agent: *\n"
+        "Disallow: /api/\n"
+        "Disallow: /webhooks/\n"
+        "Disallow: /admin\n"
+        "Disallow: /app\n"
+        "Allow: /\n"
+        "Allow: /privacy\n"
+        "Allow: /terms\n"
+        "Allow: /2257\n"
+        f"{sitemap_line}"
+    )
+
+
+@app.get("/sitemap.xml", response_class=PlainTextResponse)
+async def sitemap_xml() -> PlainTextResponse:
+    base = _public_base() or "https://the-velvetpulse.example"
+    urls = ["/", "/privacy", "/terms", "/2257"]
+    body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for u in urls:
+        body.append(f"  <url><loc>{base}{u}</loc></url>")
+    body.append("</urlset>")
+    return PlainTextResponse("\n".join(body), media_type="application/xml")
+
+
+# -------- Graceful shutdown & scheduler boot --------
+
+
+_scheduler_task: Optional[asyncio.Task] = None
+
+
+async def _internal_scheduler_loop() -> None:
+    """Minimal dependency-free scheduler.
+
+    - Every 24h: snapshot sqlite + data/ to data/backups/, keep last 14.
+    - Every 24h at ~09:00 UTC: write a daily digest to data/digests/YYYY-MM-DD.md
+      and (if OWNER_TG_CHAT_ID set) DM it to the owner.
+    - Every 5 min: health self-check — if DB unreachable 3 times in a row, DM owner.
+    """
+    import subprocess
+    from datetime import date as _date
+
+    consecutive_failures = 0
+    last_backup_day: Optional[str] = None
+    last_digest_day: Optional[str] = None
+
+    while True:
+        try:
+            now = datetime.now(timezone.utc)
+            today = now.strftime("%Y-%m-%d")
+
+            # Daily sqlite backup (SQLite only — Postgres has pg_dump; opt-in via script).
+            if settings.database_url.startswith("sqlite") and last_backup_day != today:
+                try:
+                    backup_script = BASE_DIR / "scripts" / "backup_db.sh"
+                    if backup_script.exists():
+                        subprocess.Popen(
+                            ["bash", str(backup_script)],
+                            cwd=str(BASE_DIR),
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                        )
+                        last_backup_day = today
+                except Exception as exc:
+                    logger.warning("scheduler: backup failed: %s", exc)
+
+            # Daily digest at ~09:00 UTC
+            if now.hour >= 9 and last_digest_day != today:
+                try:
+                    from scripts.daily_digest import generate_and_dispatch
+
+                    await generate_and_dispatch()
+                    last_digest_day = today
+                except Exception as exc:
+                    logger.warning("scheduler: digest failed: %s", exc)
+
+            # Health self-check
+            try:
+                async with AsyncSessionLocal() as db:
+                    await db.execute(select(User.id).limit(1))
+                consecutive_failures = 0
+            except Exception as exc:
+                consecutive_failures += 1
+                logger.warning("scheduler: health probe failed (%d): %s", consecutive_failures, exc)
+                if consecutive_failures == 3:
+                    try:
+                        from app.core.errors import _dm_owner  # type: ignore[attr-defined]
+
+                        await _dm_owner(
+                            "<b>[VelvetPulse] health alert</b>\nDB unreachable 3 times in a row from the internal scheduler."
+                        )
+                    except Exception:
+                        pass
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("scheduler: tick failed: %s", exc)
+
+        try:
+            await asyncio.sleep(300)  # 5 minutes
+        except asyncio.CancelledError:
+            raise
+
+
+@app.on_event("startup")
+async def _start_scheduler() -> None:
+    global _scheduler_task
+    if os.environ.get("ENABLE_SCHEDULER", "1") in {"0", "false", "no"}:
+        return
+    if _scheduler_task is None or _scheduler_task.done():
+        _scheduler_task = asyncio.create_task(_internal_scheduler_loop())
+
+
+@app.on_event("shutdown")
+async def _graceful_shutdown() -> None:
+    """SIGTERM-safe teardown — Render redeploy sends SIGTERM, we flush then let uvicorn close."""
+    global _scheduler_task
+    if _scheduler_task is not None and not _scheduler_task.done():
+        _scheduler_task.cancel()
+        try:
+            await _scheduler_task
+        except (asyncio.CancelledError, Exception):
+            pass
+    try:
+        await engine_dispose()
+    except Exception:
+        pass
+
+
+async def engine_dispose() -> None:
+    from app.db.session import engine as _engine
+    await _engine.dispose()

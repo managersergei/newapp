@@ -1,0 +1,16 @@
+name: Keep Render alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /health
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 https://velvetpulse.onrender.com/health)
+          echo "status: $code"
+          test "$code" = "200"
