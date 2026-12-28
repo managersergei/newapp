@@ -350,18 +350,32 @@ async def generate_roleplay_reply(
 ) -> GenerationResult:
     sys_prompt = build_system_prompt(persona, relationship, lang, recalled_facts, overused_phrases)
 
-    if not settings.openrouter_api_key:
-        sim_raw = _simulate_local_in_character_reply(persona, relationship, user_text, lang)
-        res = _parse_control_tags(sim_raw, user_text, relationship)
-        res.model_used = "local_in_character_engine"
-        return res
-
     messages_payload: List[Dict[str, str]] = [{"role": "system", "content": sys_prompt}]
     for turn in recent_turns[-20:]:
         if turn.get("role") in ("user", "assistant") and turn.get("content"):
             messages_payload.append({"role": turn["role"], "content": turn["content"]})
     if not messages_payload or messages_payload[-1].get("content") != user_text:
         messages_payload.append({"role": "user", "content": user_text})
+
+    # Preference: cheapllm-router (free, multi-provider, subprocess) if CHEAPLLM_ROUTER_PATH set
+    from app.core.cheapllm_adapter import call_cheapllm_chat, _router_path as _cheap_router_path
+
+    if _cheap_router_path() is not None:
+        try:
+            cheap = await call_cheapllm_chat(messages_payload, task="general", timeout_ms=28000)
+            if cheap.ok and cheap.content:
+                parsed = _parse_control_tags(cheap.content, user_text, relationship)
+                parsed.tokens_used = cheap.tokens_used
+                parsed.model_used = f"cheapllm:{cheap.provider}"
+                return parsed
+        except Exception:
+            pass  # fall through to next tier
+
+    if not settings.openrouter_api_key:
+        sim_raw = _simulate_local_in_character_reply(persona, relationship, user_text, lang)
+        res = _parse_control_tags(sim_raw, user_text, relationship)
+        res.model_used = "local_in_character_engine"
+        return res
 
     models_to_try = [settings.primary_rp_model, settings.fallback_rp_model]
     headers = {

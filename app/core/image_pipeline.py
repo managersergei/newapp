@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import os
 import random
 import uuid
 from dataclasses import dataclass
@@ -335,6 +336,17 @@ async def generate_character_photo(
             provider_used = "fal_flux_pulid"
         elif await _try_novita_nsfw_sdxl(safe_pos, safe_neg, persona, full_path):
             provider_used = "novita_sdxl_tease"
+
+    # cheapllm-router image providers (agnes-img / pollinations-img / cloudflare-img / nvidia-img / alibaba-img)
+    # — free and already allowed in this env; picks whichever has quota. SFW/tease only, never NSFW.
+    if not full_path.exists() and os.environ.get("CHEAPLLM_IMAGE_ENABLED", "").lower() in ("1", "true", "yes"):
+        try:
+            from app.core.cheapllm_adapter import call_cheapllm_image
+            cheap_pos, _ = build_consistent_scene_prompt(persona, relationship, scene_hint, "tease")
+            if await call_cheapllm_image(cheap_pos, full_path):
+                provider_used = "cheapllm_free_image"
+        except Exception:
+            pass
 
     if not full_path.exists():
         _render_local_editorial_card(persona, pos_prompt, rating, full_path)

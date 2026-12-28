@@ -14,13 +14,20 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-# Configure isolated test SQLite DB and test tokens before importing app modules
+# Configure isolated test SQLite DB and test tokens before importing app modules.
+# BOT_TOKEN is explicitly forced to a PLACEHOLDER so settings.has_real_bot_token returns False
+# and native_tg_client stays in dry-mode — tests must never hit api.telegram.org.
+# OPENROUTER_API_KEY cleared so the local simulator path is used (no cheapllm subprocess either —
+# cheapllm_adapter._router_path only activates when CHEAPLLM_ROUTER_PATH is explicitly set).
 _TMP_DIR = tempfile.mkdtemp(prefix="velvetpulse_test_")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TMP_DIR}/test_companion.db"
 os.environ["REDIS_URL"] = "memory://"
+os.environ["BOT_TOKEN"] = "1234567890:TEST_PLACEHOLDER_TOKEN"
 os.environ["CRYPTOPAY_API_TOKEN"] = "test_cryptobot_token_secret_999"
 os.environ["ADMIN_API_KEY"] = "test_admin_key_777"
 os.environ["WEBHOOK_SECRET"] = "test_webhook_secret_888"
+os.environ["OPENROUTER_API_KEY"] = ""
+os.environ.pop("CHEAPLLM_ROUTER_PATH", None)
 
 from app.billing.catalog import PRODUCTS, get_product
 from app.billing.ledger import TripwireNotEligibleError, assert_welcome_tripwire_eligible, settle_paid_transaction

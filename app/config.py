@@ -13,8 +13,11 @@ PROMO_OUTPUT_DIR = DATA_DIR / "promo"
 
 
 class Settings(BaseSettings):
+    # Reads .env then overrides with .env.local — standard local-vs-template pattern.
+    # .env may hold shared non-secret defaults (template/example) while .env.local holds the
+    # actual production/dev keys and never enters git (listed in .gitignore).
     model_config = SettingsConfigDict(
-        env_file=str(BASE_DIR / ".env"),
+        env_file=(str(BASE_DIR / ".env"), str(BASE_DIR / ".env.local")),
         env_file_encoding="utf-8",
         extra="ignore",
     )

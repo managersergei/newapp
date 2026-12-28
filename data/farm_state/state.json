@@ -81,7 +81,7 @@
       "session_ref": "x",
       "proxy_label": null,
       "state": "clean",
-      "purchased_at": "2026-12-28T15:01:38.135412+00:00",
+      "purchased_at": "2026-12-28T15:34:40.127114+00:00",
       "cost_usd": 0.0,
       "last_action_at": null,
       "flood_wait_until": null,
@@ -91,5 +91,5 @@
       "notes": ""
     }
   ],
-  "updated_at_utc": "2026-12-28T15:01:38.135588+00:00"
+  "updated_at_utc": "2026-12-28T15:34:40.127280+00:00"
 }
