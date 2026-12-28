@@ -55,5 +55,22 @@ class Settings(BaseSettings):
     START_PARAM_CLICK_ID: bool = False
     BOT_CALLBACK_SECRET: str = ""
 
+    # Autopilot: background orchestrator and content publishers.
+    AUTOPILOT_ENABLED: bool = True
+    AUTOPILOT_HARVEST_MINUTES: int = 180
+    AUTOPILOT_INTENT_MINUTES: int = 120
+    AUTOPILOT_CREATIVES_MINUTES: int = 720
+    AUTOPILOT_B2B_MINUTES: int = 1440
+    AUTOPILOT_PACKS_MINUTES: int = 1440
+    AUTOPILOT_PUBLISHER_MINUTES: int = 1440
+    AUTOPILOT_NOTIFIER_MINUTES: int = 1440
+    AUTOPILOT_INTENT_MODE: str = "demo_or_live"
+    # Brand channel publishing: empty values keep the publisher in dry-run mode.
+    BRAND_TG_BOT_TOKEN: str = ""
+    BRAND_TG_CHANNEL: str = ""
+    OWNER_TG_CHAT_ID: str = ""
+    # Shared token the external farm presents when pulling tasks.
+    FARM_WORKER_TOKEN: str = ""
+
 
 settings = Settings()

@@ -146,7 +146,71 @@ CREATE TABLE IF NOT EXISTS conversions (
     created_at INTEGER NOT NULL,
     UNIQUE(click_id, stage)
 );
+
+CREATE TABLE IF NOT EXISTS farm_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pack_id INTEGER,
+    channel TEXT NOT NULL,
+    action TEXT NOT NULL,
+    city TEXT NOT NULL,
+    event_slug TEXT,
+    persona_gender TEXT,
+    profile_hint TEXT,
+    payload_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    picked_by TEXT,
+    picked_at INTEGER,
+    finished_at INTEGER,
+    result_json TEXT,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_farm_tasks_status ON farm_tasks(status, created_at);
+
+CREATE TABLE IF NOT EXISTS autopilot_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subsystem TEXT NOT NULL,
+    status TEXT NOT NULL,
+    city TEXT,
+    started_at INTEGER NOT NULL,
+    finished_at INTEGER NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    detail_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_autopilot_runs_subsystem ON autopilot_runs(subsystem, started_at);
+
+CREATE TABLE IF NOT EXISTS autopilot_publications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    channel TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    target TEXT NOT NULL,
+    status TEXT NOT NULL,
+    reference TEXT,
+    created_at INTEGER NOT NULL,
+    detail TEXT NOT NULL DEFAULT ''
+);
 """
+
+
+FARM_TASK_STATUSES = ("queued", "in_progress", "done", "failed", "cancelled")
+FARM_TASK_ACTIONS = (
+    "post_profile_bio",
+    "post_story_creative",
+    "send_opener",
+    "handoff_to_telegram",
+    "post_city_comment",
+    "post_threads_chain",
+)
+AUTOPILOT_SUBSYSTEMS = (
+    "harvest",
+    "intent_radar",
+    "creatives",
+    "b2b_kits",
+    "bought_packs",
+    "publisher_tg",
+    "notifier",
+)
 
 # Columns added after the first release: table -> {column: SQL type}.
 EXTRA_COLUMNS: dict[str, dict[str, str]] = {
@@ -953,6 +1017,249 @@ async def get_growth_stats(now_ts: Optional[int] = None) -> dict[str, Any]:
 
 def _rate(numerator: int, denominator: int) -> Optional[float]:
     return round(numerator / denominator, 4) if denominator else None
+
+
+# ----------------------------------------------------------------------------
+# Autopilot runs and farm task queue
+# ----------------------------------------------------------------------------
+
+async def record_autopilot_run(
+    subsystem: str,
+    status: str,
+    started_at: int,
+    finished_at: int,
+    summary: str,
+    detail: dict[str, Any] | None = None,
+    city: Optional[str] = None,
+) -> int:
+    if subsystem not in AUTOPILOT_SUBSYSTEMS:
+        raise ValueError(f"subsystem must be one of {AUTOPILOT_SUBSYSTEMS}")
+    detail_json = json.dumps(detail or {}, ensure_ascii=False)[:40_000]
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        cur = await db.execute(
+            "INSERT INTO autopilot_runs (subsystem, status, city, started_at, finished_at, summary, detail_json)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (subsystem, status, city, int(started_at), int(finished_at), summary[:500], detail_json),
+        )
+        # Keep per-subsystem history bounded so a failing run does not fill the disk.
+        await db.execute(
+            "DELETE FROM autopilot_runs WHERE id NOT IN (SELECT id FROM autopilot_runs ORDER BY id DESC LIMIT 2000)"
+        )
+        await db.commit()
+        return int(cur.lastrowid)
+
+
+async def list_autopilot_runs(subsystem: Optional[str] = None, limit: int = 50) -> list[dict[str, Any]]:
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        db.row_factory = aiosqlite.Row
+        if subsystem:
+            cur = await db.execute(
+                "SELECT * FROM autopilot_runs WHERE subsystem = ? ORDER BY id DESC LIMIT ?",
+                (subsystem, limit),
+            )
+        else:
+            cur = await db.execute("SELECT * FROM autopilot_runs ORDER BY id DESC LIMIT ?", (limit,))
+        rows = [dict(r) for r in await cur.fetchall()]
+    for row in rows:
+        row["detail"] = json.loads(row.pop("detail_json") or "{}")
+    return rows
+
+
+async def autopilot_last_run(subsystem: str) -> Optional[dict[str, Any]]:
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM autopilot_runs WHERE subsystem = ? ORDER BY id DESC LIMIT 1",
+            (subsystem,),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            return None
+        data = dict(row)
+        data["detail"] = json.loads(data.pop("detail_json") or "{}")
+        return data
+
+
+async def record_autopilot_publication(
+    channel: str, kind: str, target: str, status: str, reference: str = "", detail: str = ""
+) -> int:
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        cur = await db.execute(
+            "INSERT INTO autopilot_publications (channel, kind, target, status, reference, created_at, detail)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (channel, kind, target, status, reference, int(time.time()), detail[:500]),
+        )
+        await db.commit()
+        return int(cur.lastrowid)
+
+
+async def list_autopilot_publications(limit: int = 50) -> list[dict[str, Any]]:
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM autopilot_publications ORDER BY id DESC LIMIT ?", (limit,)
+        )
+        return [dict(r) for r in await cur.fetchall()]
+
+
+async def enqueue_farm_task(task: dict[str, Any]) -> int:
+    if task["action"] not in FARM_TASK_ACTIONS:
+        raise ValueError(f"action must be one of {FARM_TASK_ACTIONS}")
+    now = int(time.time())
+    payload_json = json.dumps(task.get("payload") or {}, ensure_ascii=False)[:40_000]
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        cur = await db.execute(
+            """
+            INSERT INTO farm_tasks (
+                pack_id, channel, action, city, event_slug, persona_gender,
+                profile_hint, payload_json, status, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)
+            """,
+            (
+                task.get("pack_id"),
+                task["channel"],
+                task["action"],
+                task.get("city") or settings.CONNECTICA_DEFAULT_CITY,
+                task.get("event_slug"),
+                task.get("persona_gender"),
+                task.get("profile_hint"),
+                payload_json,
+                now,
+            ),
+        )
+        await db.commit()
+        return int(cur.lastrowid)
+
+
+async def list_farm_tasks(
+    status: Optional[str] = None, channel: Optional[str] = None, limit: int = 100
+) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if status:
+        if status not in FARM_TASK_STATUSES:
+            raise ValueError(f"status must be one of {FARM_TASK_STATUSES}")
+        clauses.append("status = ?")
+        params.append(status)
+    if channel:
+        clauses.append("channel = ?")
+        params.append(channel)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params.append(limit)
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            f"SELECT * FROM farm_tasks {where} ORDER BY id DESC LIMIT ?", params
+        )
+        rows = [dict(r) for r in await cur.fetchall()]
+    for row in rows:
+        row["payload"] = json.loads(row.pop("payload_json") or "{}")
+        if row.get("result_json"):
+            row["result"] = json.loads(row.pop("result_json") or "{}")
+        else:
+            row.pop("result_json", None)
+            row["result"] = None
+    return rows
+
+
+async def pull_farm_tasks(
+    picked_by: str, channel: Optional[str] = None, limit: int = 5
+) -> list[dict[str, Any]]:
+    """Reserve the oldest `queued` tasks for an external worker, atomically.
+
+    Tasks are moved to `in_progress` and tagged with the worker id. Repeated
+    pulls by the same worker always see fresh rows; if the worker dies the
+    operator reassigns them from the control panel.
+    """
+    now = int(time.time())
+    reserved: list[int] = []
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        db.row_factory = aiosqlite.Row
+        await db.execute("BEGIN IMMEDIATE")
+        if channel:
+            cur = await db.execute(
+                "SELECT id FROM farm_tasks WHERE status = 'queued' AND channel = ? "
+                "ORDER BY id ASC LIMIT ?",
+                (channel, max(1, min(limit, 50))),
+            )
+        else:
+            cur = await db.execute(
+                "SELECT id FROM farm_tasks WHERE status = 'queued' ORDER BY id ASC LIMIT ?",
+                (max(1, min(limit, 50)),),
+            )
+        reserved = [int(row[0]) for row in await cur.fetchall()]
+        for task_id in reserved:
+            await db.execute(
+                "UPDATE farm_tasks SET status = 'in_progress', picked_by = ?, picked_at = ?, "
+                "attempts = attempts + 1 WHERE id = ?",
+                (picked_by[:80], now, task_id),
+            )
+        await db.commit()
+        if not reserved:
+            return []
+        placeholders = ",".join(["?"] * len(reserved))
+        cur = await db.execute(
+            f"SELECT * FROM farm_tasks WHERE id IN ({placeholders}) ORDER BY id ASC",
+            reserved,
+        )
+        rows = [dict(r) for r in await cur.fetchall()]
+    for row in rows:
+        row["payload"] = json.loads(row.pop("payload_json") or "{}")
+        row.pop("result_json", None)
+        row["result"] = None
+    return rows
+
+
+async def complete_farm_task(
+    task_id: int, status: str, result: dict[str, Any] | None = None, error: str = ""
+) -> Optional[dict[str, Any]]:
+    if status not in ("done", "failed", "cancelled"):
+        raise ValueError("status must be 'done', 'failed' or 'cancelled'")
+    now = int(time.time())
+    result_json = json.dumps(result or {}, ensure_ascii=False)[:40_000]
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        db.row_factory = aiosqlite.Row
+        await db.execute(
+            "UPDATE farm_tasks SET status = ?, finished_at = ?, result_json = ?, last_error = ?"
+            " WHERE id = ?",
+            (status, now, result_json, error[:500], task_id),
+        )
+        await db.commit()
+        cur = await db.execute("SELECT * FROM farm_tasks WHERE id = ?", (task_id,))
+        row = await cur.fetchone()
+        if row is None:
+            return None
+        data = dict(row)
+        data["payload"] = json.loads(data.pop("payload_json") or "{}")
+        data["result"] = json.loads(data.pop("result_json") or "{}")
+        return data
+
+
+async def farm_queue_stats() -> dict[str, int]:
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        stats: dict[str, int] = {status: 0 for status in FARM_TASK_STATUSES}
+        cur = await db.execute("SELECT status, COUNT(*) FROM farm_tasks GROUP BY status")
+        for status, count in await cur.fetchall():
+            stats[status] = int(count)
+        stats["total"] = sum(stats.values())
+        return stats
+
+
+async def reset_stale_farm_tasks(older_than_seconds: int = 1800) -> int:
+    """Bring in-progress tasks older than N seconds back to `queued`.
+
+    Workers (anti-detect browsers, scripts) crash; without reclaim a crashed
+    pull would leave tasks stuck forever.
+    """
+    threshold = int(time.time()) - max(60, int(older_than_seconds))
+    async with aiosqlite.connect(settings.DATABASE_PATH, timeout=30) as db:
+        cur = await db.execute(
+            "UPDATE farm_tasks SET status = 'queued', picked_by = NULL, picked_at = NULL"
+            " WHERE status = 'in_progress' AND picked_at IS NOT NULL AND picked_at < ?",
+            (threshold,),
+        )
+        await db.commit()
+        return int(cur.rowcount)
 
 
 async def get_funnel_breakdown(limit: int = 30) -> dict[str, Any]:

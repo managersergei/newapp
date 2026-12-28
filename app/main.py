@@ -33,6 +33,15 @@ from app.collectors.afisha_harvester import (
     live_sources_status,
     preview_source,
 )
+from app.autopilot import AutopilotScheduler, build_default_config, run_once
+from app.autopilot.account_farm import (
+    complete_task as farm_complete_task,
+    enqueue_tasks_for_pack as farm_enqueue_for_pack,
+    list_tasks as farm_list_tasks,
+    pull_farm_tasks,
+    queue_stats as farm_queue_stats_view,
+)
+from app.autopilot.scheduler import autopilot_status
 from app.collectors.intent_radar import (
     INTENT_HOT_THRESHOLD,
     INTENT_LEAD_MIN_SCORE,
@@ -60,8 +69,11 @@ from app.common import (
 )
 from app.config import settings
 from app.db import (
+    AUTOPILOT_SUBSYSTEMS,
     CONVERSION_STAGES,
     EVENT_STATUSES,
+    FARM_TASK_ACTIONS,
+    FARM_TASK_STATUSES,
     PARTNER_STATUSES,
     add_afisha_source,
     delete_afisha_source,
@@ -99,7 +111,8 @@ from app.funnels.creative_studio import (
     generate_weekend_digest_stories,
     list_rendered_stories,
 )
-from app.db import list_bought_account_packs
+from app.db import list_autopilot_publications, list_autopilot_runs, list_bought_account_packs
+from app.seo import build_city_rss, build_sitemap_xml
 from app.landing import (
     GENDER_CHOICES,
     GOAL_CHOICES,
@@ -262,9 +275,15 @@ async def lifespan(_: FastAPI):
     background = [asyncio.create_task(_housekeeping())]
     if settings.HARVEST_INTERVAL_MINUTES > 0:
         background.append(asyncio.create_task(_harvest_schedule(settings.HARVEST_INTERVAL_MINUTES)))
+    autopilot: Optional[AutopilotScheduler] = None
+    if getattr(settings, "AUTOPILOT_ENABLED", True):
+        autopilot = AutopilotScheduler()
+        autopilot.start()
     try:
         yield
     finally:
+        if autopilot is not None:
+            await autopilot.stop()
         for task in background:
             task.cancel()
         for task in background:
@@ -422,7 +441,38 @@ async def healthz() -> dict[str, str]:
 
 @app.get("/robots.txt", include_in_schema=False)
 async def robots_txt() -> PlainTextResponse:
-    return PlainTextResponse("User-agent: *\nDisallow: /api/\nDisallow: /creatives_static/\n")
+    base = public_base_url().rstrip("/")
+    return PlainTextResponse(
+        "User-agent: *\n"
+        "Disallow: /api/\n"
+        "Disallow: /creatives_static/\n"
+        "Allow: /\n"
+        "Allow: /e/\n"
+        "Allow: /c/\n"
+        f"Sitemap: {base}/sitemap.xml\n"
+    )
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap_xml() -> PlainTextResponse:
+    body = await build_sitemap_xml()
+    return PlainTextResponse(
+        body, media_type="application/xml",
+        headers={"Cache-Control": "public, max-age=600"},
+    )
+
+
+@app.get("/c/{city}/feed.rss", include_in_schema=False)
+async def city_feed_rss(city: str) -> PlainTextResponse:
+    try:
+        code = normalize_city(city)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Unknown city")
+    body = await build_city_rss(code)
+    return PlainTextResponse(
+        body, media_type="application/rss+xml; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
 
 
 @app.get("/e/{slug}", response_class=HTMLResponse)
@@ -633,6 +683,22 @@ class IntentManualRequest(BaseModel):
 class BoughtPacksRequest(BaseModel):
     city: Optional[str] = None
     count: int = Field(default=8, ge=1, le=40)
+
+
+class AutopilotTriggerRequest(BaseModel):
+    subsystem: str
+
+
+class FarmPullRequest(BaseModel):
+    picked_by: str = Field(min_length=1, max_length=80)
+    channel: Optional[str] = None
+    limit: int = Field(default=5, ge=1, le=50)
+
+
+class FarmCompleteRequest(BaseModel):
+    status: str = Field(pattern=r"^(done|failed|cancelled)$")
+    result: dict[str, Any] = Field(default_factory=dict)
+    error: str = Field(default="", max_length=500)
 
 
 class ManualEventRequest(BaseModel):
@@ -989,7 +1055,97 @@ async def api_packs_generate(payload: Optional[BoughtPacksRequest] = None) -> di
     }
 
 
+# ----------------------------------------------------------------------------
+# Autopilot control (admin-protected)
+# ----------------------------------------------------------------------------
+
+@api.get("/autopilot/status")
+async def api_autopilot_status() -> dict[str, Any]:
+    return await autopilot_status()
+
+
+@api.get("/autopilot/runs")
+async def api_autopilot_runs(
+    subsystem: Optional[str] = None,
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    if subsystem and subsystem not in AUTOPILOT_SUBSYSTEMS:
+        raise HTTPException(status_code=422, detail=f"subsystem must be one of {list(AUTOPILOT_SUBSYSTEMS)}")
+    runs = await list_autopilot_runs(subsystem=subsystem, limit=limit)
+    return {"count": len(runs), "runs": runs}
+
+
+@api.post("/autopilot/trigger")
+async def api_autopilot_trigger(payload: AutopilotTriggerRequest) -> dict[str, Any]:
+    if payload.subsystem not in AUTOPILOT_SUBSYSTEMS:
+        raise HTTPException(status_code=422, detail=f"subsystem must be one of {list(AUTOPILOT_SUBSYSTEMS)}")
+    return await run_once(payload.subsystem)
+
+
+@api.get("/autopilot/publications")
+async def api_autopilot_publications(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+    rows = await list_autopilot_publications(limit=limit)
+    return {"count": len(rows), "publications": rows}
+
+
+# ----------------------------------------------------------------------------
+# Farm task queue — ADMIN scope for reads and enqueue.
+# The /api/farm/pull and /api/farm/done endpoints use a separate
+# FARM_WORKER_TOKEN so external anti-detect browsers never see the admin key.
+# ----------------------------------------------------------------------------
+
+@api.get("/farm/tasks")
+async def api_farm_tasks(
+    status: Optional[str] = None,
+    channel: Optional[str] = None,
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict[str, Any]:
+    if status and status not in FARM_TASK_STATUSES:
+        raise HTTPException(status_code=422, detail=f"status must be one of {list(FARM_TASK_STATUSES)}")
+    rows = await farm_list_tasks(status=status, channel=channel, limit=limit)
+    return {
+        "count": len(rows),
+        "stats": await farm_queue_stats_view(),
+        "actions": list(FARM_TASK_ACTIONS),
+        "tasks": rows,
+    }
+
+
 app.include_router(api)
+
+
+async def _require_farm_worker(x_farm_token: Optional[str] = Header(default=None)) -> None:
+    """Separate low-trust gate used only by the public farm pull/done endpoints."""
+    expected = (settings.FARM_WORKER_TOKEN or "").strip()
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="FARM_WORKER_TOKEN is not configured: the farm queue is read-only",
+        )
+    if not hmac.compare_digest((x_farm_token or "").encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Farm worker token required (X-Farm-Token header)")
+
+
+farm_router = APIRouter(prefix="/api/farm", dependencies=[Depends(_require_farm_worker)])
+
+
+@farm_router.post("/pull")
+async def api_farm_pull(payload: FarmPullRequest) -> dict[str, Any]:
+    """Reserve a batch of queued tasks for one worker."""
+    tasks = await pull_farm_tasks(payload.picked_by, channel=payload.channel, limit=payload.limit)
+    return {"count": len(tasks), "tasks": tasks}
+
+
+@farm_router.post("/tasks/{task_id}/done")
+async def api_farm_done(task_id: int, payload: FarmCompleteRequest) -> dict[str, Any]:
+    """Worker reports the outcome of a task (done / failed / cancelled)."""
+    row = await farm_complete_task(task_id, payload.status, result=payload.result, error=payload.error)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return {"task": row}
+
+
+app.include_router(farm_router)
 
 
 def run() -> None:

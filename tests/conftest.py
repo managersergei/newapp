@@ -29,6 +29,12 @@ os.environ["TRUST_PROXY_HEADERS"] = "false"
 os.environ["START_PARAM_CLICK_ID"] = "false"
 os.environ["BOT_CALLBACK_SECRET"] = ""
 os.environ["PRIVACY_URL"] = ""
+# Autopilot is turned off in tests so background tasks never race with asserts.
+os.environ["AUTOPILOT_ENABLED"] = "false"
+os.environ["BRAND_TG_BOT_TOKEN"] = ""
+os.environ["BRAND_TG_CHANNEL"] = ""
+os.environ["OWNER_TG_CHAT_ID"] = ""
+os.environ["FARM_WORKER_TOKEN"] = ""
 
 import pytest  # noqa: E402
 
