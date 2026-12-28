@@ -95,17 +95,21 @@ def vps_create() -> None:
         print(f"VPS already created: id={state['server_id']} ip={state.get('public_ip')}")
         return
 
-    # 1. Pick cheapest preset
+    # 1. Pick cheapest preset — try all cheapest-priced ones in order (different locations) in case one is sold out.
     with httpx.Client(headers=_tw_headers(), timeout=30.0) as c:
         presets = c.get(f"{TIMEWEB_API}/presets/servers").json().get("server_presets", [])
         if not presets:
             print("ERROR: no presets available", file=sys.stderr)
             sys.exit(3)
-        cheapest = min(
+        candidates = sorted(
             [p for p in presets if p.get("cpu", 0) >= 1 and p.get("ram", 0) >= 1024],
             key=lambda p: p.get("price", 999999),
         )
-        print(f"Preset: {cheapest['description']} @ ₽{cheapest['price']}/мес (id={cheapest['id']})")
+        if not candidates:
+            print("ERROR: no presets with >=1 CPU + 1GB RAM", file=sys.stderr)
+            sys.exit(3)
+        cheapest = candidates[0]  # chosen primary; fallback list used below
+        print(f"Primary preset: ₽{cheapest['price']}/мес · {cheapest.get('location')} (id={cheapest['id']})")
 
         # 2. Pick Ubuntu 24.04 image
         images = c.get(f"{TIMEWEB_API}/os/servers").json().get("servers_os", [])
@@ -130,27 +134,51 @@ def vps_create() -> None:
             ssh_key_id = existing["id"]
             print(f"SSH key already registered: id={ssh_key_id}")
         else:
-            r = c.post(f"{TIMEWEB_API}/ssh-keys", json={"name": "velvetpulse-key", "body": pub_body})
+            r = c.post(
+                f"{TIMEWEB_API}/ssh-keys",
+                json={"name": "velvetpulse-key", "body": pub_body, "is_default": False},
+            )
             r.raise_for_status()
             ssh_key_id = r.json()["ssh_key"]["id"]
             print(f"SSH key uploaded: id={ssh_key_id}")
 
-        # 4. Create the VPS
-        payload = {
-            "name": "velvetpulse-prod",
-            "preset_id": cheapest["id"],
-            "os_id": ubuntu["id"],
-            "ssh_keys_ids": [ssh_key_id],
-            "is_ddos_guard": False,
-            "bandwidth": 200,
-        }
-        r = c.post(f"{TIMEWEB_API}/servers", json=payload)
-        r.raise_for_status()
-        server = r.json()["server"]
+        # 4. Create the VPS — try cheapest first, fall through on "location sold out".
+        server = None
+        preset_used = None
+        for preset in candidates[:6]:
+            payload = {
+                "name": "velvetpulse-prod",
+                "preset_id": preset["id"],
+                "os_id": ubuntu["id"],
+                "ssh_keys_ids": [ssh_key_id],
+                "is_ddos_guard": False,
+                "bandwidth": preset.get("bandwidth", 1000),
+            }
+            r = c.post(f"{TIMEWEB_API}/servers", json=payload)
+            if r.status_code < 300:
+                server = r.json()["server"]
+                preset_used = preset
+                print(f"✓ VPS created with preset ₽{preset['price']}/мес @ {preset.get('location')}")
+                break
+            try:
+                err = r.json()
+                code = err.get("error_code", "")
+                if "run_out" in code or "sold_out" in code:
+                    print(f"  preset {preset['id']} ({preset.get('location')}) sold out — trying next…")
+                    continue
+                print(f"  preset {preset['id']} rejected: {err}")
+            except Exception:
+                print(f"  preset {preset['id']} HTTP {r.status_code}: {r.text[:200]}")
+            # On other errors, stop early — ssh keys, token, etc.
+            if r.status_code != 400:
+                r.raise_for_status()
+        if server is None:
+            print("ERROR: every preset was sold out. Try again later.", file=sys.stderr)
+            sys.exit(3)
         server_id = server["id"]
         print(f"VPS creating: id={server_id} status={server['status']}")
 
-    _state_save(server_id=server_id, preset_price=cheapest["price"])
+    _state_save(server_id=server_id, preset_price=preset_used["price"])
     print(f"Saved to {STATE_PATH}. Run `wait-ssh` next.")
 
 
@@ -184,8 +212,8 @@ def wait_ssh() -> None:
 # STAGE 2 — deploy via SSH
 # -----------------------------------------------------------------------------
 def deploy() -> None:
-    """SSH into the VPS, install docker, clone repo, run docker-compose."""
-    import subprocess
+    """SSH into the VPS via paramiko, install docker, clone repo, run docker-compose."""
+    import paramiko  # type: ignore
 
     state = _state_load()
     ip = state.get("public_ip")
@@ -197,6 +225,7 @@ def deploy() -> None:
     webhook_secret = _env("WEBHOOK_SECRET")
     cryptopay_token = _env("CRYPTOPAY_API_TOKEN")
     admin_key = _env("ADMIN_API_KEY", required=False) or "vp_admin_LpM42YrK7xWt"
+    key_path = os.path.expanduser(os.environ.get("SSH_KEY_PATH", "~/.ssh/id_ed25519"))
 
     remote_script = f"""
 set -e
@@ -208,6 +237,7 @@ systemctl enable --now docker
 cd /opt
 if [ ! -d velvetpulse ]; then
   git clone https://github.com/managersergei/newapp.git velvetpulse
+  cd velvetpulse && git checkout claude/busy-heisenberg-m42wuo && cd /opt
 fi
 cd /opt/velvetpulse
 
@@ -235,18 +265,42 @@ STARS_TO_USD_NET_RATE=0.013
 EOF
 chmod 600 .env.local
 
-docker compose up -d --build || docker compose -f docker-compose.yml up -d --build
+docker compose up -d --build 2>&1 | tail -30
 sleep 10
 docker compose ps
 curl -sS http://127.0.0.1:8090/health
 echo "VPS deploy done"
 """
-    print(f"SSH-deploying to root@{ip}...")
-    cmd = [
-        "ssh", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-        f"root@{ip}", remote_script,
-    ]
-    subprocess.run(cmd, check=True)
+    print(f"SSH-deploying to root@{ip} via paramiko...")
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    # Retry SSH up to 6 times since cloud-init may still be finishing
+    last_err = None
+    for attempt in range(6):
+        try:
+            client.connect(hostname=ip, username="root", key_filename=key_path, timeout=20)
+            break
+        except Exception as e:
+            last_err = e
+            print(f"  SSH attempt {attempt+1}/6 failed: {e}; retrying in 20s...")
+            time.sleep(20)
+    else:
+        raise RuntimeError(f"SSH never came up on {ip}: {last_err}")
+
+    # Stream combined stdout+stderr
+    channel = client.get_transport().open_session()
+    channel.get_pty()
+    channel.exec_command(remote_script)
+    while True:
+        if channel.recv_ready():
+            print(channel.recv(4096).decode("utf-8", errors="replace"), end="")
+        if channel.exit_status_ready() and not channel.recv_ready():
+            break
+        time.sleep(0.3)
+    exit_code = channel.recv_exit_status()
+    client.close()
+    if exit_code != 0:
+        raise RuntimeError(f"Remote deploy returned {exit_code}")
     _state_save(deployed=True)
 
 
