@@ -226,3 +226,11 @@ Living plan. Updated as work lands. Source of truth for what's done, what's next
   - Growth#4 `/api/admin/cohorts` D30/D60/D90 endpoint + admin UI card + `test_23`
   - UX#5 Miniapp UI parity in BOTH `app/static/miniapp/app.js` and `miniapp/src/App.jsx` (chips + mood + read-her-mind + streak widget + memory journal + pose/wardrobe director + store badges)
   - Copy#8 Reddit A/B copy with `first_person` + `question_hook` buckets, 6 variants/scene, deterministic rotation + `test_22`
+- [x] Traffic infra expansion — research → hypotheses → 10 new publishers → experiment runner → admin panel. 28/28 E2E tests pass.
+  - `docs/TRAFFIC_MASTER_PLAYBOOK.md` — 10-tier research map of 50+ channels (SEO, paid social, push, native, adult networks, affiliates, community, PR)
+  - `docs/TRAFFIC_HYPOTHESES.md` — 30 numbered testable hypotheses H-01..H-30 with success + kill thresholds
+  - `traffic_infra/experiments/` — registry (12 seeded), Wilson CI + 2-prop z-test, utm_builder, runner (start + assets), harvester (DB funnel → SCALE/KILL verdict)
+  - 10 new publishers: `google_ads_planner`, `vk_poster`, `pinterest_planner`, `youtube_shorts_planner`, `push_ad_planner` (cold/retarget/pop), `native_ad_planner` (Outbrain/Taboola/MGID/Revcontent), `adult_ad_planner` (TrafficJunky/ExoClick/JuicyAds/TrafficStars/EroAdvertising/AdXpansion/PlugRush), `email_sequence_builder` (7-touch drip), `seo_brief_generator` (EN+RU briefs), `influencer_outreach` (CSV sidecar), `discord_outreach`
+  - `traffic_infra/research/` — `google_keywords.yaml`, `yandex_keywords.yaml`, `seo_keywords.yaml`, `vk_groups_shortlist.yaml`, `subreddit_shortlist.yaml`, `discord_servers_shortlist.yaml`, `influencer_targets.yaml`, `competitor_keyword_gap.md`
+  - `GET /api/admin/experiments` + admin panel with SCALE/KILL/CONTINUE badges per arm
+  - `data/traffic_pack_week1/` now 139 files, 13MB (up from 118 / 12MB)

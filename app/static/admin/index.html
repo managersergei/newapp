@@ -36,6 +36,16 @@
     .ops { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
     #status-msg { font-size: 13px; color: #fda4af; margin-top: 8px; }
     .muted { color: var(--muted); font-weight: 400; }
+    .exp-row { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: rgba(255,255,255,0.02); }
+    .exp-head { display:flex; justify-content:space-between; gap:8px; align-items:baseline; margin-bottom:6px; flex-wrap:wrap; }
+    .exp-id { font-weight: 700; letter-spacing: 0.4px; }
+    .exp-channel { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .exp-arms-table { width:100%; font-size:12.5px; }
+    .verdict-badge { display:inline-block; padding: 2px 8px; border-radius: 999px; font-size:10.5px; font-weight: 700; letter-spacing:0.3px; }
+    .verdict-SCALE { background: rgba(16,185,129,0.22); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.5); }
+    .verdict-KILL { background: rgba(225,29,72,0.22); color: #fda4af; border: 1px solid rgba(225,29,72,0.5); }
+    .verdict-CONTINUE { background: rgba(192,132,252,0.22); color: #e9d5ff; border: 1px solid rgba(192,132,252,0.5); }
+    .verdict-NO_DATA { background: rgba(255,255,255,0.08); color: var(--muted); border: 1px solid var(--border); }
   </style>
 </head>
 <body>
@@ -88,13 +98,15 @@
     }
     async function loadMetrics() {
       try {
-        const [mRes, cRes] = await Promise.all([
+        const [mRes, cRes, xRes] = await Promise.all([
           fetch("/api/admin/metrics", { headers: { "X-Admin-Key": getKey() } }),
           fetch("/api/admin/cohorts", { headers: { "X-Admin-Key": getKey() } }),
+          fetch("/api/admin/experiments", { headers: { "X-Admin-Key": getKey() } }),
         ]);
         const d = await mRes.json();
         if (!mRes.ok) throw new Error(d.detail || "Unauthorized");
         const cohortD = cRes.ok ? await cRes.json() : { cohorts: [] };
+        const expD = xRes.ok ? await xRes.json() : { experiments: [] };
         const k = d.kpis;
         const u = d.unit_costs;
         const s = d.safety;
@@ -141,11 +153,44 @@
             </table>
             <p class="muted" style="margin-top:6px;font-size:12px">Hover a cell for matured-user count. Values appear once a cohort ages past the window.</p>
           </div>
+          <div class="panel">
+            <h3>Active Experiments (per-arm live verdict)</h3>
+            ${renderExperiments(expD.experiments || [])}
+          </div>
         `;
       } catch (e) {
         setMsg("Auth Error: " + e.message);
       }
     }
+    function renderExperiments(experiments) {
+      if (!experiments.length) {
+        return `<p class="muted">No experiments in the registry.</p>`;
+      }
+      return experiments.map((e) => {
+        const armRows = (e.arms || []).map((a) => `
+          <tr>
+            <td>${esc(a.arm_name)}</td>
+            <td><code>${esc(a.source_tag)}</code></td>
+            <td>${Number(a.starts)}</td>
+            <td>${Number(a.paid_users)}</td>
+            <td>${Number(a.cr1_pct)}%</td>
+            <td>$${Number(a.rpv_usd)}</td>
+            <td><span class="verdict-badge verdict-${esc(a.verdict)}">${esc(a.verdict)}</span></td>
+          </tr>`).join("") || `<tr><td colspan="7" class="muted">no arms</td></tr>`;
+        return `
+          <div class="exp-row">
+            <div class="exp-head">
+              <span class="exp-id">${esc(e.id)} · ${esc(e.hypothesis)}</span>
+              <span class="exp-channel">${esc(e.channel)} · ${esc(e.primary_metric)} (ok ≥ ${e.success_threshold} / kill ≤ ${e.kill_threshold})</span>
+            </div>
+            <table class="exp-arms-table">
+              <thead><tr><th>Arm</th><th>source_tag</th><th>Starts</th><th>Paid</th><th>CR1</th><th>RPV</th><th>Verdict</th></tr></thead>
+              <tbody>${armRows}</tbody>
+            </table>
+          </div>`;
+      }).join("");
+    }
+
     loadMetrics();
   </script>
 </body>

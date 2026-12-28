@@ -1,0 +1,33 @@
+{
+  "id": "H-09",
+  "hypothesis": "Reddit question_hook style beats first_person on NSFW_AI + AIcompanion",
+  "channel": "reddit",
+  "primary_metric": "cr1_pct",
+  "success_threshold": 2.5,
+  "kill_threshold": 0.4,
+  "kill_min_samples": 300,
+  "duration_days": 14,
+  "started_at_utc": "2026-12-28T13:01:23.421506+00:00",
+  "partner_id": 42,
+  "related_publisher": "traffic_infra.publishers.reddit_poster",
+  "arms": [
+    {
+      "arm_name": "first_person",
+      "source_tag": "h-09_reddit_first_person",
+      "deep_link": "https://t.me/VelvetPulseBot?start=scene_strict_boss_h-09_reddit_first_person_partner42",
+      "prelander_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=h-09_reddit_first_person&partner=42",
+      "prelander_slug": "strict_boss_en",
+      "creative_dir": "",
+      "notes": ""
+    },
+    {
+      "arm_name": "question_hook",
+      "source_tag": "h-09_reddit_question_hook",
+      "deep_link": "https://t.me/VelvetPulseBot?start=scene_strict_boss_h-09_reddit_question_hook_partner42",
+      "prelander_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=h-09_reddit_question_hook&partner=42",
+      "prelander_slug": "strict_boss_en",
+      "creative_dir": "",
+      "notes": ""
+    }
+  ]
+}

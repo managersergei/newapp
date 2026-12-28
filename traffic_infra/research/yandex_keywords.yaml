@@ -1,0 +1,32 @@
+# Yandex Direct keyword clusters — RU audience, used for H-02 RU arm.
+
+clusters:
+  - name: "ai-компаньон базовое"
+    keywords:
+      - "ai компаньон"
+      - "ai компаньон telegram"
+      - "виртуальный собеседник ai"
+      - "ai чат-бот с памятью"
+      - "виртуальная подруга ai"
+    ad_copy:
+      - title: "AI-компаньон в Telegram"
+        subtitle: "Память, голосовые, 21+"
+        description: "Персонажи помнят твоё имя, работу, события. Бесплатный старт в Telegram."
+  - name: "виртуальная девушка"
+    keywords:
+      - "виртуальная девушка"
+      - "виртуальная девушка telegram"
+      - "ai девушка 21+"
+    ad_copy:
+      - title: "Виртуальная девушка · 21+"
+        subtitle: "AI-компаньон с памятью"
+        description: "Старт в один тап. 99 Stars за первый пакет. Private Vault."
+  - name: "candy.ai alternative RU"
+    keywords:
+      - "candy ai аналог"
+      - "candy ai на русском"
+      - "kindroid альтернатива"
+    ad_copy:
+      - title: "Candy.ai аналог в Telegram"
+        subtitle: "Глубже память, честнее цена"
+        description: "21+ · бесплатный старт · 99 Stars за первый апгрейд."

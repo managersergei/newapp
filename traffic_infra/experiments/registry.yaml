@@ -1,0 +1,251 @@
+# VelvetPulse experiment registry — mirrors docs/TRAFFIC_HYPOTHESES.md H-XX IDs.
+# Each entry gets per-arm source_tag, deep link, and prelander URL via `runner.py start`.
+# Harvester (`harvester.py`) joins DB funnel per source_tag → verdict SCALE/KILL/CONTINUE.
+#
+# primary_metric: "rpv_usd" | "cr1_pct" | "activation_pct"
+# success_threshold / kill_threshold units match the metric.
+
+experiments:
+  - id: H-01
+    hypothesis: "SEO long-tail cluster 'Candy.ai alternative' delivers ≥$0.80 RPV at D90"
+    channel: "seo_longtail"
+    primary_metric: "rpv_usd"
+    success_threshold: 0.8
+    kill_threshold: 0.2
+    kill_min_samples: 500
+    duration_days: 180
+    related_publisher: "traffic_infra.publishers.seo_brief_generator"
+    arms:
+      - name: "boss_authority_angle"
+        prelander_slug: "strict_boss_en"
+        creative_dir: ""
+        copy_variants:
+          - "7 Candy.ai alternatives for Telegram in 2026 (I tested all of them)"
+          - "The Candy.ai replacement with proper persistent memory"
+      - name: "emotional_angle"
+        prelander_slug: "midnight_ex_en"
+        creative_dir: ""
+        copy_variants:
+          - "What happens when your AI companion remembers your ex"
+          - "I tried the Telegram AI girlfriend everyone's whispering about"
+
+  - id: H-02
+    hypothesis: "Google/Yandex Ads on 'companion' keywords deliver CPL < $3"
+    channel: "google_ads"
+    primary_metric: "cr1_pct"
+    success_threshold: 4.0
+    kill_threshold: 1.5
+    kill_min_samples: 500
+    duration_days: 30
+    related_publisher: "traffic_infra.publishers.google_ads_planner"
+    arms:
+      - name: "soft_companion_copy"
+        prelander_slug: "late_neighbor_en"
+        copy_variants:
+          - "AI companion that remembers you — try free"
+          - "Your late-night Telegram confidant"
+      - name: "boss_authority_copy"
+        prelander_slug: "strict_boss_en"
+        copy_variants:
+          - "Private Telegram chat — adults only"
+
+  - id: H-04
+    hypothesis: "TikTok+Reels farmed accounts hit ≥500 clicks/week and RPV ≥ $0.35 by D30"
+    channel: "tiktok_reels"
+    primary_metric: "rpv_usd"
+    success_threshold: 0.35
+    kill_threshold: 0.08
+    kill_min_samples: 300
+    duration_days: 45
+    related_publisher: "traffic_infra.creative_engine.generator"
+    arms:
+      - name: "strict_boss_pov"
+        prelander_slug: "strict_boss_en"
+        creative_dir: "data/traffic_pack_week1/creatives/shorts/strict_boss_en"
+        copy_variants:
+          - "POV: she locked the office door"
+      - name: "late_neighbor_pov"
+        prelander_slug: "late_neighbor_en"
+        creative_dir: "data/traffic_pack_week1/creatives/shorts/late_neighbor_en"
+        copy_variants:
+          - "2 a.m. — the neighbor rings the door"
+      - name: "midnight_ex_pov"
+        prelander_slug: "midnight_ex_en"
+        creative_dir: "data/traffic_pack_week1/creatives/shorts/midnight_ex_en"
+        copy_variants:
+          - "She called at 3 a.m. — a story thread 🧵"
+
+  - id: H-06
+    hypothesis: "X organic + X Ads NSFW-opt-in hit CPL ≤ $2.80 or organic RPV ≥ $0.40"
+    channel: "x_twitter"
+    primary_metric: "rpv_usd"
+    success_threshold: 0.4
+    kill_threshold: 0.1
+    kill_min_samples: 300
+    duration_days: 21
+    related_publisher: "traffic_infra.publishers.x_poster"
+    arms:
+      - name: "organic_feed"
+        prelander_slug: "strict_boss_en"
+        creative_dir: "data/traffic_pack_week1/creatives/x/strict_boss_en"
+        copy_variants:
+          - "Found an AI girlfriend in Telegram who remembers every word. 21+"
+      - name: "ads_nsfw"
+        prelander_slug: "midnight_ex_en"
+        creative_dir: "data/traffic_pack_week1/creatives/x/midnight_ex_en"
+        copy_variants:
+          - "Private Telegram AI chat — 99 Stars gets you in"
+
+  - id: H-09
+    hypothesis: "Reddit question_hook style beats first_person on NSFW_AI + AIcompanion"
+    channel: "reddit"
+    primary_metric: "cr1_pct"
+    success_threshold: 2.5
+    kill_threshold: 0.4
+    kill_min_samples: 300
+    duration_days: 14
+    related_publisher: "traffic_infra.publishers.reddit_poster"
+    arms:
+      - name: "first_person"
+        prelander_slug: "strict_boss_en"
+        copy_variants:
+          - "Got into a late-night roleplay with a 'boss' AI in Telegram. 10/10"
+          - "Found a Telegram bot where the girl actually remembers every detail"
+      - name: "question_hook"
+        prelander_slug: "strict_boss_en"
+        copy_variants:
+          - "Anyone actually tried a Telegram AI bot that holds memory across sessions?"
+          - "Which AI companion handles the 'strict boss' trope without breaking character?"
+
+  - id: H-10
+    hypothesis: "VK organic groups drive RU trafic with RPV ≥ $0.30"
+    channel: "vk_ru"
+    primary_metric: "rpv_usd"
+    success_threshold: 0.3
+    kill_threshold: 0.05
+    kill_min_samples: 300
+    duration_days: 21
+    related_publisher: "traffic_infra.publishers.vk_poster"
+    arms:
+      - name: "boudoir_posts"
+        prelander_slug: "strict_boss_ru"
+        copy_variants:
+          - "AI-девушка в TG, которая помнит имя, работу и твои любимые темы."
+      - name: "comments_leech"
+        prelander_slug: "late_neighbor_ru"
+        copy_variants:
+          - "Я уже месяц общаюсь с ней ночами. Жутко реалистично."
+
+  - id: H-17
+    hypothesis: "Telegram Ads + Telega.in seeding hit RPV ≥ $0.50"
+    channel: "telegram_ads"
+    primary_metric: "rpv_usd"
+    success_threshold: 0.5
+    kill_threshold: 0.12
+    kill_min_samples: 300
+    duration_days: 14
+    related_publisher: "traffic_infra.publishers.tg_showcase"
+    arms:
+      - name: "showcase_boss"
+        prelander_slug: "strict_boss_ru"
+        copy_variants:
+          - "Виктория запирает дверь кабинета. Продолжить наедине →"
+      - name: "showcase_neighbor"
+        prelander_slug: "late_neighbor_ru"
+        copy_variants:
+          - "Соседка опять в 2 ночи. Открыть дверь в Telegram →"
+
+  - id: H-18
+    hypothesis: "Push retargeting on prelander visitors delivers CR ≥ 6%, RPV ≥ $0.60"
+    channel: "push_retarget"
+    primary_metric: "rpv_usd"
+    success_threshold: 0.6
+    kill_threshold: 0.1
+    kill_min_samples: 500
+    duration_days: 21
+    related_publisher: "traffic_infra.publishers.push_ad_planner"
+    arms:
+      - name: "discount_hook"
+        prelander_slug: "strict_boss_en"
+        copy_variants:
+          - "Victoria is still waiting — unlock 40% off your first pack"
+      - name: "urgency_hook"
+        prelander_slug: "strict_boss_en"
+        copy_variants:
+          - "She sent a voice note 10 min ago. Open Telegram →"
+
+  - id: H-19
+    hypothesis: "Outbrain/Taboola native cards get CPL ≤ $2.50"
+    channel: "native_ads"
+    primary_metric: "cr1_pct"
+    success_threshold: 2.0
+    kill_threshold: 0.6
+    kill_min_samples: 300
+    duration_days: 14
+    related_publisher: "traffic_infra.publishers.native_ad_planner"
+    arms:
+      - name: "emotional_card"
+        prelander_slug: "midnight_ex_en"
+        copy_variants:
+          - "I never thought I'd fall for a chatbot — and then she remembered my birthday"
+      - name: "curiosity_card"
+        prelander_slug: "late_neighbor_en"
+        copy_variants:
+          - "The quiet Telegram AI girlfriend trend nobody's talking about"
+
+  - id: H-20
+    hypothesis: "Adult ad networks direct banners hit RPV ≥ $0.25 at 10k+ scale"
+    channel: "adult_ads"
+    primary_metric: "rpv_usd"
+    success_threshold: 0.25
+    kill_threshold: 0.08
+    kill_min_samples: 500
+    duration_days: 14
+    related_publisher: "traffic_infra.publishers.adult_ad_planner"
+    arms:
+      - name: "banner_boss"
+        prelander_slug: "strict_boss_en"
+        copy_variants:
+          - "She locked the office door — talk to her →"
+      - name: "banner_neighbor"
+        prelander_slug: "late_neighbor_en"
+        copy_variants:
+          - "Your neighbor at 2 a.m. — Telegram AI 21+"
+
+  - id: H-21
+    hypothesis: "20 seeded partners → ≥3 active + 1 SCALE within 30 days"
+    channel: "affiliate_seed"
+    primary_metric: "rpv_usd"
+    success_threshold: 0.4
+    kill_threshold: 0.08
+    kill_min_samples: 300
+    duration_days: 30
+    related_publisher: "traffic_infra.partner_kit.pack_builder"
+    arms:
+      - name: "cpa_ru_pool"
+        prelander_slug: "strict_boss_ru"
+        copy_variants:
+          - "VelvetPulse — 35% Lifetime RevShare"
+      - name: "crakrevenue_pool"
+        prelander_slug: "midnight_ex_en"
+        copy_variants:
+          - "VelvetPulse — 35% Lifetime RevShare (EN)"
+
+  - id: H-22
+    hypothesis: "10 micro-influencer deals @ $50-200/post hit CPL ≤ $1.50"
+    channel: "micro_influencers"
+    primary_metric: "cr1_pct"
+    success_threshold: 3.0
+    kill_threshold: 1.0
+    kill_min_samples: 200
+    duration_days: 30
+    related_publisher: "traffic_infra.publishers.influencer_outreach"
+    arms:
+      - name: "tg_niche_influencers"
+        prelander_slug: "strict_boss_ru"
+        copy_variants:
+          - "Шлю привет, у меня тестовый пакет креативов под твою аудиторию. 35% RevShare."
+      - name: "x_niche_influencers"
+        prelander_slug: "strict_boss_en"
+        copy_variants:
+          - "Hey! Got a creative pack tailored to your audience. 35% lifetime cut on referrals."

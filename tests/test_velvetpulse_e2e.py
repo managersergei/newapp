@@ -50,12 +50,32 @@ from app.main import app
 from app.workers.tasks import is_within_user_awake_window, run_proactive_reengagement_sweep
 from scripts.promo_factory import generate_promo_pack
 from scripts.seed_personas import seed_default_personas
+from traffic_infra.experiments import (
+    FunnelObservation,
+    build_arm_links,
+    load_registry,
+    two_proportion_z_test,
+    verdict_for_arm,
+    wilson_ci,
+)
+from traffic_infra.experiments.runner import generate_assets_plan, start_experiment
 from traffic_infra.optimizer.funnel_analyzer import analyze_funnel_by_source
 from traffic_infra.partner_kit import build_partner_pack
 from traffic_infra.prelander import build_prelander_set
+from traffic_infra.publishers.adult_ad_planner import build_adult_plan
+from traffic_infra.publishers.discord_outreach import build_posts as build_discord_posts
+from traffic_infra.publishers.email_sequence_builder import build_sequence as build_email_sequence
+from traffic_infra.publishers.google_ads_planner import build_plan as build_gads_plan
+from traffic_infra.publishers.influencer_outreach import build_outreach as build_influencer_outreach
+from traffic_infra.publishers.native_ad_planner import build_native_plan
+from traffic_infra.publishers.pinterest_planner import build_pin_plan
+from traffic_infra.publishers.push_ad_planner import build_push_plan
 from traffic_infra.publishers.reddit_poster import build_reddit_plan
+from traffic_infra.publishers.seo_brief_generator import generate_briefs as build_seo_briefs
 from traffic_infra.publishers.tg_showcase import build_week_queue as build_showcase_queue
+from traffic_infra.publishers.vk_poster import build_vk_plan
 from traffic_infra.publishers.x_poster import build_x_plan
+from traffic_infra.publishers.youtube_shorts_planner import build_shorts_plan
 
 
 def _build_signed_telegram_init_data(tg_id: int, first_name: str = "Sergei") -> str:
@@ -891,6 +911,164 @@ def test_19_funnel_analyzer_scale_kill_on_synthetic_data():
         assert by_tag["scalewin"].verdict == "SCALE"
         assert by_tag["killbucket"].verdict == "KILL"
         assert by_tag["scalewin"].rpv_usd > 0.3
+
+    asyncio.run(_run())
+
+
+def test_24_significance_wilson_and_z_test():
+    """Wilson CI + 2-prop z test produce stable, mathematically-sound numbers."""
+    # Edge cases
+    assert wilson_ci(0, 0) == (0.0, 0.0)
+    low, high = wilson_ci(10, 100)
+    assert 0.0 <= low <= 0.10 <= high <= 1.0
+    assert high - low > 0.05  # non-trivial interval
+    # Significance direction: 50/500 vs 30/500 should favor arm A with p<0.05
+    z, p = two_proportion_z_test(50, 500, 30, 500)
+    assert z > 0
+    assert p < 0.05
+    # Non-significant case: 30/500 vs 32/500
+    z2, p2 = two_proportion_z_test(30, 500, 32, 500)
+    assert p2 > 0.5
+    # Zero-trial safety
+    z3, p3 = two_proportion_z_test(10, 0, 5, 100)
+    assert (z3, p3) == (0.0, 1.0)
+
+
+def test_25_experiment_runner_mints_arm_links_and_manifest():
+    """registry → runner start → manifest.json has per-arm source_tag + deep_link + prelander_url."""
+    import tempfile as _tempfile
+
+    registry = load_registry()
+    assert "H-09" in registry and "H-04" in registry
+    exp = registry["H-09"]
+    assert len(exp.arms) == 2
+
+    # per-arm links carry partner id
+    links = build_arm_links(exp, exp.arms[0], partner_id=42)
+    assert links.source_tag.startswith("h-09_reddit")
+    assert "partner42" in links.deep_link
+    assert "partner=42" in links.prelander_url
+    assert "/v/strict_boss/en/" in links.prelander_url
+
+    # Empty partner_id produces clean links without partner suffix
+    clean = build_arm_links(exp, exp.arms[0], partner_id=None)
+    assert "partner" not in clean.deep_link
+    assert "partner=" not in clean.prelander_url
+
+    # Manifest round-trip (temp cwd-less — uses real data dir)
+    manifest_path = start_experiment(exp, partner_id=42)
+    assert manifest_path.exists()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["id"] == "H-09"
+    assert len(manifest["arms"]) == 2
+    assets_path = generate_assets_plan(exp, partner_id=42)
+    assert assets_path.exists()
+    plan = json.loads(assets_path.read_text(encoding="utf-8"))
+    # 2 arms × 2 copy variants each => 4 rows
+    assert len(plan) == 4
+
+
+def test_26_verdict_for_arm_scale_kill_continue():
+    """SCALE / KILL / CONTINUE / NO_DATA all reachable under the right funnel shapes."""
+    # SCALE: 200 starts, 8 paid ($60) → RPV $0.30 vs threshold 0.25
+    scale_obs = FunnelObservation(source_tag="x", starts=200, activated=80, paid_users=8, net_revenue_usd=60.0)
+    v = verdict_for_arm(scale_obs, "rpv_usd", success_threshold=0.25, kill_threshold=0.08, kill_min_samples=150)
+    assert v.verdict == "SCALE"
+
+    # KILL: 300 starts, 0 paid
+    kill_obs = FunnelObservation(source_tag="x", starts=300, activated=20, paid_users=0, net_revenue_usd=0.0)
+    v = verdict_for_arm(kill_obs, "rpv_usd", success_threshold=0.25, kill_threshold=0.08, kill_min_samples=150)
+    assert v.verdict == "KILL"
+
+    # CONTINUE: too few samples
+    cont_obs = FunnelObservation(source_tag="x", starts=40, activated=10, paid_users=0, net_revenue_usd=0.0)
+    v = verdict_for_arm(cont_obs, "rpv_usd", success_threshold=0.25, kill_threshold=0.08, kill_min_samples=150)
+    assert v.verdict == "CONTINUE"
+
+    # NO_DATA: zero starts
+    empty_obs = FunnelObservation(source_tag="x", starts=0)
+    v = verdict_for_arm(empty_obs, "rpv_usd", success_threshold=0.25, kill_threshold=0.08)
+    assert v.verdict == "NO_DATA"
+
+
+def test_27_channel_publishers_dry_run_shapes():
+    """Every new publisher's build_* function returns a non-empty plan with UTM + partner propagation."""
+    partner_id = 42
+
+    gads = build_gads_plan(partner_id=partner_id)
+    assert len(gads) >= 3
+    for g in gads:
+        for copy in g.copies:
+            assert f"partner={partner_id}" in copy.final_url
+            assert "utm_source=gads_" in copy.final_url
+
+    vk = build_vk_plan(days=3, partner_id=partner_id)
+    assert len(vk) > 0
+    assert all("utm_source=vk_" in p.prelander_url and f"partner={partner_id}" in p.prelander_url for p in vk)
+
+    pins = build_pin_plan(days=3, pins_per_day=4, partner_id=partner_id)
+    assert len(pins) == 3 * 4
+    assert all("utm_source=pinterest_" in p.destination_url and f"partner={partner_id}" in p.destination_url for p in pins)
+
+    shorts = build_shorts_plan(days=3, partner_id=partner_id)
+    assert len(shorts) > 0
+    assert all("utm_source=yt_shorts_" in s.destination_url and f"partner={partner_id}" in s.destination_url for s in shorts)
+
+    push_cold = build_push_plan(kind="cold", partner_id=partner_id)
+    push_rt = build_push_plan(kind="retarget", partner_id=partner_id)
+    assert len(push_cold) > 0 and len(push_rt) > 0
+    assert all("utm_source=push_cold_" in p.target_url for p in push_cold)
+    assert all("utm_source=push_retarget_" in p.target_url for p in push_rt)
+
+    native = build_native_plan(partner_id=partner_id)
+    assert len(native) > 0
+    assert all("utm_source=native_" in c.destination_url and f"partner={partner_id}" in c.destination_url for c in native)
+
+    adult = build_adult_plan(partner_id=partner_id)
+    assert len(adult) > 0
+    assert all("utm_source=adult_" in c.destination_url and f"partner={partner_id}" in c.destination_url for c in adult)
+
+    email_seq = build_email_sequence(partner_id=partner_id)
+    assert len(email_seq) == 7
+    assert all("utm_source=email_drip_" in t.cta_url for t in email_seq)
+
+    seo = build_seo_briefs(locale="en", partner_id=partner_id)
+    assert len(seo) >= 3
+    assert all("utm_source=seo_" in b.internal_link_prompt for b in seo)
+
+    infl = build_influencer_outreach(partner_id=partner_id)
+    assert len(infl) >= 3
+    assert all(f"partner={partner_id}" in dm.prelander_url and f"partner{partner_id}" in dm.deep_link for dm in infl)
+
+    disc = build_discord_posts(partner_id=partner_id)
+    assert len(disc) >= 3
+    assert all(f"partner{partner_id}" in p.deep_link for p in disc)
+
+
+def test_28_admin_experiments_endpoint_shape():
+    async def _run():
+        await init_db()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp = await client.get(
+                "/api/admin/experiments", headers={"X-Admin-Key": "test_admin_key_777"}
+            )
+            assert resp.status_code == 200
+            data = resp.json()
+            assert data["count"] >= 10
+            ids = {e["id"] for e in data["experiments"]}
+            assert "H-09" in ids and "H-04" in ids
+            for e in data["experiments"]:
+                assert "arms" in e and len(e["arms"]) >= 2
+                for a in e["arms"]:
+                    assert a["verdict"] in {"SCALE", "KILL", "CONTINUE", "NO_DATA"}
+                    assert a["source_tag"].startswith(e["id"].lower())
+
+            # auth check
+            bad = await client.get(
+                "/api/admin/experiments", headers={"X-Admin-Key": "wrong_key"}
+            )
+            assert bad.status_code == 401
 
     asyncio.run(_run())
 

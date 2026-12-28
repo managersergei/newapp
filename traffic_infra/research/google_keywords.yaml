@@ -1,0 +1,81 @@
+# Google Ads keyword clusters. Read by `traffic_infra/publishers/google_ads_planner.py`.
+# IMPORTANT: Google policy on "AI girlfriend" shifts; every cluster is deliberately framed as
+# "companion" / "chat" / "memory" so ad groups survive first-pass moderation. Human must verify
+# approval in Google Ads Editor before mass-uploading.
+
+clusters:
+  - name: "AI companion app core"
+    scene_slug: "strict_boss"
+    lang: "en"
+    keywords_phrase:
+      - "ai companion app"
+      - "ai chat companion"
+      - "best ai companion 2026"
+      - "ai companion with memory"
+    keywords_broad_modified:
+      - "+ai +companion +app"
+      - "+ai +chat +memory"
+      - "+personal +ai +companion"
+    ad_copy_sets:
+      - headline_1: "Private AI Companion"
+        headline_2: "Remembers Every Detail"
+        headline_3: "Free to Start · 21+"
+        description_1: "Talk to a Telegram AI companion that keeps real memory across sessions. Voice notes included."
+        description_2: "Free welcome pack. One-tap upgrade via Telegram Stars. 21+ only."
+      - headline_1: "AI Companion for Telegram"
+        headline_2: "Zero Censorship · 21+"
+        headline_3: "Try Free Right Now"
+        description_1: "Persistent memory, mood states, private vault. Built for adults who want a real conversation."
+        description_2: "Set up in 10 seconds inside Telegram. Join 1,000+ early users."
+
+  - name: "Candy.ai alternative branded"
+    scene_slug: "midnight_ex"
+    lang: "en"
+    keywords_phrase:
+      - "candy ai alternative"
+      - "kindroid alternative"
+      - "nomi ai alternative"
+      - "replika alternative"
+    keywords_broad_modified:
+      - "+candy +ai +alternative"
+      - "+kindroid +alternative"
+    ad_copy_sets:
+      - headline_1: "The Candy.ai Alternative"
+        headline_2: "Deeper Memory · Telegram"
+        headline_3: "Free Start · 21+"
+        description_1: "Everything Candy.ai promises, in Telegram, with real cross-session memory. 21+."
+        description_2: "99-Star welcome pack. 35% affiliate on referrals."
+
+  - name: "AI girlfriend soft-match (RU)"
+    scene_slug: "strict_boss"
+    lang: "ru"
+    keywords_phrase:
+      - "ai компаньон telegram"
+      - "виртуальная девушка в телеграм"
+      - "ai чат бот 21+"
+    keywords_broad_modified:
+      - "+ai +компаньон +telegram"
+      - "+ai +девушка +telegram"
+    ad_copy_sets:
+      - headline_1: "AI-компаньон в Telegram"
+        headline_2: "Помнит все детали"
+        headline_3: "Бесплатный старт · 21+"
+        description_1: "Настоящая память между сессиями, живые голосовые, Private Vault. 21+."
+        description_2: "99 Stars за первый пакет · старт в один тап."
+
+  - name: "roleplay chat AI"
+    scene_slug: "midnight_ex"
+    lang: "en"
+    keywords_phrase:
+      - "ai roleplay chat"
+      - "ai roleplay app"
+      - "adult ai roleplay"
+    keywords_broad_modified:
+      - "+ai +roleplay +chat"
+      - "+adult +ai +roleplay"
+    ad_copy_sets:
+      - headline_1: "Adult AI Roleplay · Telegram"
+        headline_2: "Memory That Lasts"
+        headline_3: "21+ · Private · Free Start"
+        description_1: "Deep roleplay with persistent memory, mood, voice. Inside Telegram, no browser."
+        description_2: "Try the welcome pack — 99 Stars, 21+."

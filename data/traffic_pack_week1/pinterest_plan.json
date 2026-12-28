@@ -1,0 +1,562 @@
+[
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2026-12-28T14:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2026-12-28T16:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2026-12-28T18:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2026-12-28T20:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "description": "Поздний офис. Запертая дверь. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2026-12-28T22:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2026-12-29T14:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2026-12-29T16:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2026-12-29T18:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "description": "Поздний офис. Запертая дверь. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2026-12-29T20:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2026-12-29T22:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2026-12-30T14:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2026-12-30T16:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "description": "Поздний офис. Запертая дверь. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2026-12-30T18:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2026-12-30T20:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2026-12-30T22:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2026-12-31T14:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "description": "Поздний офис. Запертая дверь. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2026-12-31T16:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2026-12-31T18:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2026-12-31T20:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2026-12-31T22:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "description": "Свет в коридоре в 2 ночи. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-01T14:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-01T16:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-01T18:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-01T20:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "description": "Свет в коридоре в 2 ночи. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-01T22:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-02T14:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-02T16:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-02T18:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "description": "Свет в коридоре в 2 ночи. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-02T20:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-02T22:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-03T14:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-03T16:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "description": "Свет в коридоре в 2 ночи. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-03T18:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-03T20:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-03T22:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-04T14:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "description": "Свет в коридоре в 2 ночи. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-04T16:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-04T18:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-04T20:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-04T22:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_6_scene_midnight_ex_ru.jpg",
+    "description": "Окно ночного города. Телефон экраном вниз. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-05T14:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-05T16:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-05T18:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-05T20:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_6_scene_midnight_ex_ru.jpg",
+    "description": "Окно ночного города. Телефон экраном вниз. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-05T22:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-06T14:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-06T16:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-06T18:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_6_scene_midnight_ex_ru.jpg",
+    "description": "Окно ночного города. Телефон экраном вниз. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-06T20:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-06T22:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-07T14:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-07T16:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_6_scene_midnight_ex_ru.jpg",
+    "description": "Окно ночного города. Телефон экраном вниз. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-07T18:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-07T20:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-07T22:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-08T14:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_6_scene_midnight_ex_ru.jpg",
+    "description": "Окно ночного города. Телефон экраном вниз. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-08T16:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-08T18:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-08T20:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-08T22:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "description": "Поздний офис. Запертая дверь. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-09T14:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "description": "Late office. Locked door. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-09T16:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-09T18:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-09T20:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "description": "Поздний офис. Запертая дверь. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-09T22:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-10T14:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  },
+  {
+    "board": "Boudoir Mood",
+    "scheduled_at_utc": "2027-01-10T16:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_boudoir_mood&utm_medium=pinterest"
+  },
+  {
+    "board": "Ночная эстетика",
+    "scheduled_at_utc": "2027-01-10T18:00:00+00:00",
+    "scene_slug": "strict_boss",
+    "image_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "description": "Поздний офис. Запертая дверь. 21+ эстетика.",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=pinterest_ночная_эстетика&utm_medium=pinterest"
+  },
+  {
+    "board": "Nighttime Aesthetic",
+    "scheduled_at_utc": "2027-01-10T20:00:00+00:00",
+    "scene_slug": "late_neighbor",
+    "image_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "description": "2 a.m. hallway light. 21+ aesthetic.",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=pinterest_nighttime_aesthetic&utm_medium=pinterest"
+  },
+  {
+    "board": "Companion Vibes",
+    "scheduled_at_utc": "2027-01-10T22:00:00+00:00",
+    "scene_slug": "midnight_ex",
+    "image_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "description": "Night city window. Phone face-down. 21+.",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=pinterest_companion_vibes&utm_medium=pinterest"
+  }
+]

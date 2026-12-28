@@ -1,0 +1,52 @@
+# Micro-influencer outreach targets. Each entry generates a personalized DM via
+# `traffic_infra/publishers/influencer_outreach.py` with a baked partner<id>.
+# REPLACE the placeholder handles with real ones you've manually curated.
+
+targets:
+  - platform: tiktok
+    handle: "@example_tiktok_aistory"
+    followers: 24000
+    lang: en
+    niche: "ai-roleplay-creator"
+
+  - platform: tiktok
+    handle: "@example_tiktok_slicelife"
+    followers: 18000
+    lang: en
+    niche: "neighbor-slice-of-life"
+
+  - platform: x
+    handle: "@example_x_shitposter"
+    followers: 42000
+    lang: en
+    niche: "ai-roleplay-creator"
+
+  - platform: x
+    handle: "@example_x_nightwriter"
+    followers: 11000
+    lang: en
+    niche: "midnight-emotional"
+
+  - platform: telegram
+    handle: "@example_tg_nightclub"
+    followers: 36000
+    lang: ru
+    niche: "ночной-клуб-21"
+
+  - platform: telegram
+    handle: "@example_tg_office_mood"
+    followers: 22000
+    lang: ru
+    niche: "office-roleplay"
+
+  - platform: instagram
+    handle: "@example_ig_boudoir"
+    followers: 28000
+    lang: en
+    niche: "boudoir-aesthetic"
+
+  - platform: youtube
+    handle: "@example_yt_ai_reviews"
+    followers: 15000
+    lang: en
+    niche: "ai-roleplay-creator"

@@ -67,11 +67,25 @@ The compose file ships pgvector + Redis 7 + uvicorn on `:8090` + a worker contai
 Everything in `data/traffic_pack_week1/` is ready to post. One command rebuilds the pack from source:
 
 ```bash
-.venv/bin/python -m traffic_infra.prelander.build_prelanders && \
-.venv/bin/python -m traffic_infra.creative_engine.generator --week 1 && \
-.venv/bin/python -m traffic_infra.publishers.tg_showcase --dry-run --export-queue data/traffic_pack_week1/showcase_queue.json && \
-.venv/bin/python -m traffic_infra.publishers.reddit_poster && \
+.venv/bin/python -m traffic_infra.prelander.build_prelanders
+.venv/bin/python -m traffic_infra.creative_engine.generator --week 1
+.venv/bin/python -m traffic_infra.publishers.tg_showcase --dry-run --export-queue data/traffic_pack_week1/showcase_queue.json
+.venv/bin/python -m traffic_infra.publishers.reddit_poster
 .venv/bin/python -m traffic_infra.publishers.x_poster
+.venv/bin/python -m traffic_infra.publishers.google_ads_planner
+.venv/bin/python -m traffic_infra.publishers.yandex_ads_planner 2>/dev/null || true
+.venv/bin/python -m traffic_infra.publishers.vk_poster
+.venv/bin/python -m traffic_infra.publishers.pinterest_planner
+.venv/bin/python -m traffic_infra.publishers.youtube_shorts_planner
+.venv/bin/python -m traffic_infra.publishers.push_ad_planner --kind cold
+.venv/bin/python -m traffic_infra.publishers.push_ad_planner --kind retarget
+.venv/bin/python -m traffic_infra.publishers.native_ad_planner
+.venv/bin/python -m traffic_infra.publishers.adult_ad_planner
+.venv/bin/python -m traffic_infra.publishers.email_sequence_builder
+.venv/bin/python -m traffic_infra.publishers.seo_brief_generator --locale en
+.venv/bin/python -m traffic_infra.publishers.seo_brief_generator --locale ru --out data/traffic_pack_week1/seo_briefs_ru
+.venv/bin/python -m traffic_infra.publishers.influencer_outreach --partner 1
+.venv/bin/python -m traffic_infra.publishers.discord_outreach --partner 1
 ```
 
 Posting schedule once keys are in:

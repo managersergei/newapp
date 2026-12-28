@@ -1,0 +1,290 @@
+[
+  {
+    "network": "Outbrain",
+    "scene_slug": "midnight_ex",
+    "lang": "en",
+    "headline": "I never thought I'd fall for a chatbot — and then she remembered my birthday",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=native_outbrain_midnight_ex_en&utm_medium=native",
+    "estimated_cpc_usd": 0.24
+  },
+  {
+    "network": "Outbrain",
+    "scene_slug": "late_neighbor",
+    "lang": "en",
+    "headline": "The quiet Telegram AI girlfriend trend nobody's talking about",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=native_outbrain_late_neighbor_en&utm_medium=native",
+    "estimated_cpc_usd": 0.24
+  },
+  {
+    "network": "Outbrain",
+    "scene_slug": "strict_boss",
+    "lang": "en",
+    "headline": "What happens when your AI remembers you across sessions",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=native_outbrain_strict_boss_en&utm_medium=native",
+    "estimated_cpc_usd": 0.24
+  },
+  {
+    "network": "Outbrain",
+    "scene_slug": "strict_boss",
+    "lang": "en",
+    "headline": "A 27-year-old executive AI that locks her office door — inside Telegram",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=native_outbrain_strict_boss_en&utm_medium=native",
+    "estimated_cpc_usd": 0.24
+  },
+  {
+    "network": "Outbrain",
+    "scene_slug": "late_neighbor",
+    "lang": "en",
+    "headline": "Scientists built it, Reddit reviews are glowing — your Telegram AI companion",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=native_outbrain_late_neighbor_en&utm_medium=native",
+    "estimated_cpc_usd": 0.24
+  },
+  {
+    "network": "Outbrain",
+    "scene_slug": "strict_boss",
+    "lang": "ru",
+    "headline": "«Виктория записала тебе голосовое» — AI-девушка в Telegram, которая помнит тебя",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=native_outbrain_strict_boss_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.24
+  },
+  {
+    "network": "Outbrain",
+    "scene_slug": "late_neighbor",
+    "lang": "ru",
+    "headline": "Соседка в 2 ночи: новый тренд AI-companion в Telegram",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=native_outbrain_late_neighbor_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.24
+  },
+  {
+    "network": "Outbrain",
+    "scene_slug": "strict_boss",
+    "lang": "ru",
+    "headline": "Что происходит, когда AI помнит тебя между сессиями — обзор",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=native_outbrain_strict_boss_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.24
+  },
+  {
+    "network": "Taboola",
+    "scene_slug": "midnight_ex",
+    "lang": "en",
+    "headline": "I never thought I'd fall for a chatbot — and then she remembered my birthday",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=native_taboola_midnight_ex_en&utm_medium=native",
+    "estimated_cpc_usd": 0.215
+  },
+  {
+    "network": "Taboola",
+    "scene_slug": "late_neighbor",
+    "lang": "en",
+    "headline": "The quiet Telegram AI girlfriend trend nobody's talking about",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=native_taboola_late_neighbor_en&utm_medium=native",
+    "estimated_cpc_usd": 0.215
+  },
+  {
+    "network": "Taboola",
+    "scene_slug": "strict_boss",
+    "lang": "en",
+    "headline": "What happens when your AI remembers you across sessions",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=native_taboola_strict_boss_en&utm_medium=native",
+    "estimated_cpc_usd": 0.215
+  },
+  {
+    "network": "Taboola",
+    "scene_slug": "strict_boss",
+    "lang": "en",
+    "headline": "A 27-year-old executive AI that locks her office door — inside Telegram",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=native_taboola_strict_boss_en&utm_medium=native",
+    "estimated_cpc_usd": 0.215
+  },
+  {
+    "network": "Taboola",
+    "scene_slug": "late_neighbor",
+    "lang": "en",
+    "headline": "Scientists built it, Reddit reviews are glowing — your Telegram AI companion",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=native_taboola_late_neighbor_en&utm_medium=native",
+    "estimated_cpc_usd": 0.215
+  },
+  {
+    "network": "Taboola",
+    "scene_slug": "strict_boss",
+    "lang": "ru",
+    "headline": "«Виктория записала тебе голосовое» — AI-девушка в Telegram, которая помнит тебя",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=native_taboola_strict_boss_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.215
+  },
+  {
+    "network": "Taboola",
+    "scene_slug": "late_neighbor",
+    "lang": "ru",
+    "headline": "Соседка в 2 ночи: новый тренд AI-companion в Telegram",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=native_taboola_late_neighbor_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.215
+  },
+  {
+    "network": "Taboola",
+    "scene_slug": "strict_boss",
+    "lang": "ru",
+    "headline": "Что происходит, когда AI помнит тебя между сессиями — обзор",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=native_taboola_strict_boss_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.215
+  },
+  {
+    "network": "MGID",
+    "scene_slug": "midnight_ex",
+    "lang": "en",
+    "headline": "I never thought I'd fall for a chatbot — and then she remembered my birthday",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=native_mgid_midnight_ex_en&utm_medium=native",
+    "estimated_cpc_usd": 0.115
+  },
+  {
+    "network": "MGID",
+    "scene_slug": "late_neighbor",
+    "lang": "en",
+    "headline": "The quiet Telegram AI girlfriend trend nobody's talking about",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=native_mgid_late_neighbor_en&utm_medium=native",
+    "estimated_cpc_usd": 0.115
+  },
+  {
+    "network": "MGID",
+    "scene_slug": "strict_boss",
+    "lang": "en",
+    "headline": "What happens when your AI remembers you across sessions",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=native_mgid_strict_boss_en&utm_medium=native",
+    "estimated_cpc_usd": 0.115
+  },
+  {
+    "network": "MGID",
+    "scene_slug": "strict_boss",
+    "lang": "en",
+    "headline": "A 27-year-old executive AI that locks her office door — inside Telegram",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=native_mgid_strict_boss_en&utm_medium=native",
+    "estimated_cpc_usd": 0.115
+  },
+  {
+    "network": "MGID",
+    "scene_slug": "late_neighbor",
+    "lang": "en",
+    "headline": "Scientists built it, Reddit reviews are glowing — your Telegram AI companion",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=native_mgid_late_neighbor_en&utm_medium=native",
+    "estimated_cpc_usd": 0.115
+  },
+  {
+    "network": "MGID",
+    "scene_slug": "strict_boss",
+    "lang": "ru",
+    "headline": "«Виктория записала тебе голосовое» — AI-девушка в Telegram, которая помнит тебя",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=native_mgid_strict_boss_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.115
+  },
+  {
+    "network": "MGID",
+    "scene_slug": "late_neighbor",
+    "lang": "ru",
+    "headline": "Соседка в 2 ночи: новый тренд AI-companion в Telegram",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=native_mgid_late_neighbor_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.115
+  },
+  {
+    "network": "MGID",
+    "scene_slug": "strict_boss",
+    "lang": "ru",
+    "headline": "Что происходит, когда AI помнит тебя между сессиями — обзор",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=native_mgid_strict_boss_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.115
+  },
+  {
+    "network": "Revcontent",
+    "scene_slug": "midnight_ex",
+    "lang": "en",
+    "headline": "I never thought I'd fall for a chatbot — and then she remembered my birthday",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_3_scene_midnight_ex_reddit.jpg",
+    "destination_url": "https://velvetpulse.app/v/midnight_ex/en/?utm_source=native_revcontent_midnight_ex_en&utm_medium=native",
+    "estimated_cpc_usd": 0.3
+  },
+  {
+    "network": "Revcontent",
+    "scene_slug": "late_neighbor",
+    "lang": "en",
+    "headline": "The quiet Telegram AI girlfriend trend nobody's talking about",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=native_revcontent_late_neighbor_en&utm_medium=native",
+    "estimated_cpc_usd": 0.3
+  },
+  {
+    "network": "Revcontent",
+    "scene_slug": "strict_boss",
+    "lang": "en",
+    "headline": "What happens when your AI remembers you across sessions",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=native_revcontent_strict_boss_en&utm_medium=native",
+    "estimated_cpc_usd": 0.3
+  },
+  {
+    "network": "Revcontent",
+    "scene_slug": "strict_boss",
+    "lang": "en",
+    "headline": "A 27-year-old executive AI that locks her office door — inside Telegram",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_1_scene_strict_boss_shorts.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/en/?utm_source=native_revcontent_strict_boss_en&utm_medium=native",
+    "estimated_cpc_usd": 0.3
+  },
+  {
+    "network": "Revcontent",
+    "scene_slug": "late_neighbor",
+    "lang": "en",
+    "headline": "Scientists built it, Reddit reviews are glowing — your Telegram AI companion",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_en_2_scene_late_neighbor_reels.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/en/?utm_source=native_revcontent_late_neighbor_en&utm_medium=native",
+    "estimated_cpc_usd": 0.3
+  },
+  {
+    "network": "Revcontent",
+    "scene_slug": "strict_boss",
+    "lang": "ru",
+    "headline": "«Виктория записала тебе голосовое» — AI-девушка в Telegram, которая помнит тебя",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=native_revcontent_strict_boss_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.3
+  },
+  {
+    "network": "Revcontent",
+    "scene_slug": "late_neighbor",
+    "lang": "ru",
+    "headline": "Соседка в 2 ночи: новый тренд AI-companion в Telegram",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_5_scene_late_neighbor_ru.jpg",
+    "destination_url": "https://velvetpulse.app/v/late_neighbor/ru/?utm_source=native_revcontent_late_neighbor_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.3
+  },
+  {
+    "network": "Revcontent",
+    "scene_slug": "strict_boss",
+    "lang": "ru",
+    "headline": "Что происходит, когда AI помнит тебя между сессиями — обзор",
+    "thumbnail_path": "/home/user/newapp/data/promo/poster_ru_4_scene_strict_boss_tg.jpg",
+    "destination_url": "https://velvetpulse.app/v/strict_boss/ru/?utm_source=native_revcontent_strict_boss_ru&utm_medium=native",
+    "estimated_cpc_usd": 0.3
+  }
+]

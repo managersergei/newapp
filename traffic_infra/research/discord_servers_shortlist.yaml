@@ -1,0 +1,42 @@
+# Discord servers shortlist — self-promo channels only, cadence respected.
+
+servers:
+  - server: "AI Characters Lab"
+    invite: "https://discord.gg/example_ai_chars"
+    channel: "#self-promo"
+    lang: en
+    scene_slug: "strict_boss"
+    allowed_cadence_hours: 72
+    members: 24000
+
+  - server: "OpenRouter Community"
+    invite: "https://discord.gg/example_openrouter"
+    channel: "#projects"
+    lang: en
+    scene_slug: "strict_boss"
+    allowed_cadence_hours: 168
+    members: 18000
+
+  - server: "JanitorAI Community"
+    invite: "https://discord.gg/example_janitor"
+    channel: "#self-promo"
+    lang: en
+    scene_slug: "midnight_ex"
+    allowed_cadence_hours: 72
+    members: 38000
+
+  - server: "Replika Users RU"
+    invite: "https://discord.gg/example_replika_ru"
+    channel: "#промо"
+    lang: ru
+    scene_slug: "strict_boss"
+    allowed_cadence_hours: 96
+    members: 6200
+
+  - server: "Telegram Bot Devs"
+    invite: "https://discord.gg/example_tg_bot_devs"
+    channel: "#your-bots"
+    lang: en
+    scene_slug: "late_neighbor"
+    allowed_cadence_hours: 168
+    members: 14000

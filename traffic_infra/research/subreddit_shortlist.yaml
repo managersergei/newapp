@@ -1,0 +1,41 @@
+# Subreddit shortlist — manually approved by operator for the Reddit poster.
+# NSFW flag: whether the account must be set to Over 18 before posting here.
+# cadence_hours: minimum gap between our posts in this sub.
+
+subreddits:
+  - name: "AICompanion"
+    nsfw: false
+    cadence_hours: 48
+    rules_summary: "No direct t.me/ in post body. Use prelander URL. Max 1 post/3 days per account."
+  - name: "replika"
+    nsfw: false
+    cadence_hours: 72
+    rules_summary: "Comparative content only ('I tried X vs Replika'). No bare promo."
+  - name: "ChaiAI"
+    nsfw: false
+    cadence_hours: 48
+    rules_summary: "Share experience + screenshots. Prelander URL in comment, not title."
+  - name: "AICharacterAI"
+    nsfw: false
+    cadence_hours: 72
+    rules_summary: "Character showcase threads. Share Victoria persona with scene prompt."
+  - name: "aidungeon"
+    nsfw: false
+    cadence_hours: 72
+    rules_summary: "Scenario swap context. Fine to mention VelvetPulse as 'where I continued the roleplay'."
+  - name: "AIRelationships"
+    nsfw: false
+    cadence_hours: 72
+    rules_summary: "Emotional-weight stories work. Lead with the story, close with prelander."
+  - name: "NSFW_AI"
+    nsfw: true
+    cadence_hours: 24
+    rules_summary: "Open NSFW community. Post with [21+] tag."
+  - name: "AIgirlfriend"
+    nsfw: true
+    cadence_hours: 24
+    rules_summary: "Direct NSFW promo allowed. Still prefer prelander over raw t.me."
+  - name: "AdultStories"
+    nsfw: true
+    cadence_hours: 48
+    rules_summary: "Roleplay excerpt threads convert well. Keep adult characters strictly 21+."

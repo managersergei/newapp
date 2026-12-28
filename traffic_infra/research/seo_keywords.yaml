@@ -1,0 +1,87 @@
+# SEO long-tail keyword clusters for Medium / Dev.to / Substack / Dzen article briefs.
+# Read by `traffic_infra/publishers/seo_brief_generator.py`.
+
+clusters:
+  - locale: en
+    primary: "best AI girlfriend app 2026"
+    secondary:
+      - "ai girlfriend with memory"
+      - "ai companion app 21+"
+      - "telegram ai girlfriend"
+      - "candy ai review 2026"
+      - "nomi ai vs kindroid"
+    suggested_title: "7 Best AI Girlfriend Apps in 2026 (Ranked by Memory Depth)"
+    scene_slug: "strict_boss"
+    target_word_count: 2400
+
+  - locale: en
+    primary: "candy ai alternative free"
+    secondary:
+      - "replika alternative nsfw"
+      - "kindroid alternative telegram"
+      - "ai companion with persistent memory"
+      - "free ai girlfriend chat"
+    suggested_title: "Candy.ai Alternative — I Tried 6 Companion Apps in Telegram"
+    scene_slug: "midnight_ex"
+    target_word_count: 2000
+
+  - locale: en
+    primary: "how ai companions remember you"
+    secondary:
+      - "ai companion memory architecture"
+      - "vector memory ai chat"
+      - "persistent chat context llm"
+    suggested_title: "How AI Companions Actually Remember You (and When They Don't)"
+    scene_slug: "strict_boss"
+    target_word_count: 2200
+
+  - locale: en
+    primary: "telegram ai companion bot"
+    secondary:
+      - "best telegram bots 2026 adult"
+      - "telegram stars app ai"
+      - "custom ai persona telegram"
+    suggested_title: "The Best Telegram AI Companion Bots in 2026 (After 30 Days of Testing)"
+    scene_slug: "late_neighbor"
+    target_word_count: 2500
+
+  - locale: en
+    primary: "ai girlfriend with voice notes"
+    secondary:
+      - "ai companion voice reply"
+      - "whisper stt for ai companion"
+      - "ai companion with emotional voice"
+    suggested_title: "Which AI Girlfriends Actually Send Voice Notes (Not Text-to-Speech Robots)"
+    scene_slug: "midnight_ex"
+    target_word_count: 2000
+
+  - locale: ru
+    primary: "лучший ai компаньон 2026"
+    secondary:
+      - "ai компаньон с памятью"
+      - "виртуальная девушка telegram"
+      - "candy ai аналог на русском"
+      - "kindroid на русском"
+    suggested_title: "7 лучших AI-компаньонов в 2026 году (обзор по глубине памяти)"
+    scene_slug: "strict_boss"
+    target_word_count: 2200
+
+  - locale: ru
+    primary: "как говорить с ai девушкой в telegram"
+    secondary:
+      - "ai компаньон в telegram на русском"
+      - "как начать общение с ai компаньоном"
+      - "виртуальная подруга 21+"
+    suggested_title: "Как начать общаться с AI-девушкой в Telegram (гайд из 30 дней)"
+    scene_slug: "late_neighbor"
+    target_word_count: 1800
+
+  - locale: ru
+    primary: "candy.ai аналог в telegram"
+    secondary:
+      - "candy.ai обзор"
+      - "candy.ai бесплатно"
+      - "kindroid обзор"
+    suggested_title: "Candy.ai аналог в Telegram: сравнение 6 ботов"
+    scene_slug: "midnight_ex"
+    target_word_count: 2000

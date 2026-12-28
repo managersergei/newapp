@@ -215,6 +215,113 @@ async def get_cohort_ltv_panel(db: AsyncSession = Depends(get_db)) -> Dict[str, 
     return {"generated_at_utc": now.isoformat(), "cohorts": out}
 
 
+@router.get("/experiments", dependencies=[Depends(require_admin_key)])
+async def get_experiments_panel(db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    """Merge the experiment registry with live funnel per arm source_tag.
+
+    Reads `traffic_infra/experiments/registry.yaml` for the hypothesis definitions, then joins
+    User + Transaction + Message per `utm_source_tag(experiment, arm)` to surface current
+    verdict per arm without having to run the harvester CLI.
+    """
+    from traffic_infra.experiments.registry import load_registry
+    from traffic_infra.experiments.significance import FunnelObservation, verdict_for_arm
+    from traffic_infra.experiments.utm_builder import utm_source_tag
+    from app.db.models import Message as DbMessage, Relationship
+
+    registry = load_registry()
+    experiments_out: List[Dict[str, Any]] = []
+    for exp in registry.values():
+        arm_rows: List[Dict[str, Any]] = []
+        for arm in exp.arms:
+            source_tag = utm_source_tag(exp, arm)
+            starts = int(
+                (
+                    await db.execute(
+                        select(func.count(User.id)).where(User.source_tag == source_tag)
+                    )
+                ).scalar_one()
+                or 0
+            )
+            msg_count_sub = (
+                select(Relationship.user_id, func.count(DbMessage.id).label("c"))
+                .join(DbMessage, DbMessage.relationship_id == Relationship.id)
+                .group_by(Relationship.user_id)
+            ).subquery()
+            activated = int(
+                (
+                    await db.execute(
+                        select(func.count(User.id))
+                        .select_from(User)
+                        .join(msg_count_sub, msg_count_sub.c.user_id == User.id)
+                        .where(msg_count_sub.c.c >= 3, User.source_tag == source_tag)
+                    )
+                ).scalar_one()
+                or 0
+            )
+            paid_users = int(
+                (
+                    await db.execute(
+                        select(func.count(func.distinct(Transaction.user_id)))
+                        .select_from(Transaction)
+                        .join(User, User.id == Transaction.user_id)
+                        .where(Transaction.status == "paid", User.source_tag == source_tag)
+                    )
+                ).scalar_one()
+                or 0
+            )
+            net_usd = float(
+                (
+                    await db.execute(
+                        select(func.coalesce(func.sum(Transaction.usd_equivalent), 0.0))
+                        .join(User, User.id == Transaction.user_id)
+                        .where(Transaction.status == "paid", User.source_tag == source_tag)
+                    )
+                ).scalar_one()
+                or 0.0
+            )
+            obs = FunnelObservation(
+                source_tag=source_tag,
+                starts=starts,
+                activated=activated,
+                paid_users=paid_users,
+                net_revenue_usd=net_usd,
+            )
+            verdict = verdict_for_arm(
+                obs,
+                primary_metric=exp.primary_metric,
+                success_threshold=exp.success_threshold,
+                kill_threshold=exp.kill_threshold,
+                kill_min_samples=exp.kill_min_samples,
+            )
+            arm_rows.append(
+                {
+                    "arm_name": arm.name,
+                    "source_tag": source_tag,
+                    "starts": starts,
+                    "activated": activated,
+                    "paid_users": paid_users,
+                    "net_revenue_usd": round(net_usd, 2),
+                    "cr1_pct": round(obs.cr1_pct, 3),
+                    "rpv_usd": round(obs.rpv_usd, 4),
+                    "verdict": verdict.verdict,
+                    "verdict_note": verdict.note,
+                }
+            )
+        experiments_out.append(
+            {
+                "id": exp.id,
+                "hypothesis": exp.hypothesis,
+                "channel": exp.channel,
+                "primary_metric": exp.primary_metric,
+                "success_threshold": exp.success_threshold,
+                "kill_threshold": exp.kill_threshold,
+                "arms": arm_rows,
+            }
+        )
+    experiments_out.sort(key=lambda e: e["id"])
+    return {"experiments": experiments_out, "count": len(experiments_out)}
+
+
 @router.post("/trigger-reengagement", dependencies=[Depends(require_admin_key)])
 async def admin_trigger_reengagement() -> Dict[str, Any]:
     from app.workers.tasks import run_proactive_reengagement_sweep

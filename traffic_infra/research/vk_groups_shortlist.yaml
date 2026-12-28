@@ -1,0 +1,45 @@
+# VK group shortlist for `traffic_infra/publishers/vk_poster.py`.
+# Each entry is a manually-approved target for H-10. Keep this list CURATED — not scraped.
+# post_as: "wall" posts via your own VK page as curator of the group, OR "comment" leeches under
+# a top post in the group.
+
+groups:
+  - name: "AI Enthusiasts RU"
+    url: "https://vk.com/ai_enthusiasts_ru_example"
+    members: 48000
+    lang: ru
+    nsfw: false
+    post_as: "wall"
+    slots_per_day: 2
+    notes: "AI / tech enthusiasts. Keep copy focused on persistent memory, not adult angle."
+
+  - name: "Ночные истории 21+"
+    url: "https://vk.com/night_stories_21_example"
+    members: 92000
+    lang: ru
+    nsfw: true
+    post_as: "wall"
+    slots_per_day: 3
+    notes: "Adult storytelling community. Boudoir aesthetic pins + midnight_ex scene fit."
+
+  - name: "Отношения и флирт"
+    url: "https://vk.com/relationships_flirt_example"
+    members: 156000
+    lang: ru
+    nsfw: false
+    post_as: "comment"
+    slots_per_day: 2
+    notes: "SFW comments under top posts about late-night texting patterns."
+
+  - name: "Telegram каналы 21+"
+    url: "https://vk.com/tg_channels_21_example"
+    members: 74000
+    lang: ru
+    nsfw: true
+    post_as: "wall"
+    slots_per_day: 2
+    notes: "Direct Telegram channel discovery audience — highest intent."
+
+# Replace the _example URLs with the real VK group URLs you've been approved to post in.
+# Never post the same creative in two groups inside a 24h window — enforced by
+# `traffic_infra/accounts_farm/creative_rotation.py`.
