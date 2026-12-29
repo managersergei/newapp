@@ -14,3 +14,18 @@ data/media/*
 # Leased third-party session blobs — never commit
 data/leased_30_proj2/
 data/farm_sessions/
+
+# Runtime artifacts
+data/analytics.jsonl
+data/errors.jsonl
+data/backups/
+data/digests/
+data/qa_screenshots/
+data/NIGHT_REPORT.md
+data/render_deploy.json
+data/flags.json
+data/branding/personas/
+data/promo/codes.json
+data/traffic_pack_night/
+app/static/fonts/
+app/static/legal/
